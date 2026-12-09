@@ -100,6 +100,48 @@ def render_block(blines):
     close_lists()
     return ''.join(out)
 
+# ---- hosszú kártyák darabolása (legfeljebb ~220 szó, elemhatáron) ----
+def segments(blines):
+    segs, cur, i = [], [], 0
+    while i < len(blines):
+        l = blines[i]
+        if l.startswith('```'):
+            j = i + 1
+            while not blines[j].startswith('```'): j += 1
+            if cur: segs.append(cur); cur = []
+            segs.append(blines[i:j + 1]); i = j + 1; continue
+        top = l and not l.startswith(' ') and not l.startswith('|') and not re.match(r'^(- |\d+\. )', l)
+        starts_list = re.match(r'^ {2}(- |\d+\. )', l) and not (cur and re.match(r'^ +(- |\d+\. )', cur[-1] if cur[-1].strip() else ''))
+        if l.startswith('|') and not (cur and cur[-1].startswith('|')):
+            if cur: segs.append(cur)
+            cur = [l]
+        elif top or starts_list:
+            if cur: segs.append(cur)
+            cur = [l]
+        else:
+            cur.append(l)
+        i += 1
+    if cur: segs.append(cur)
+    return [x for x in segs if any(y.strip() for y in x)]
+
+WORDS = lambda h: len(re.sub('<[^>]+>', ' ', h).split())
+def make_cards(title, blines, sub=None):
+    parts = [render_block(sg) for sg in segments(blines)]
+    total = sum(WORDS(x) for x in parts)
+    if total <= 260:
+        return [{'t': title, 'h': ''.join(parts), **({'sub': sub} if sub else {})}]
+    target = total / max(2, round(total / 200))
+    chunks, cur, cw = [], [], 0
+    for x in parts:
+        w = WORDS(x)
+        # egy bevezető mondat ne maradjon el a hozzá tartozó lista/táblázat előtt
+        if cur and cw + w > target * 1.15 and not (cur[-1].endswith(':</p>') or cur[-1].startswith('<h4>')):
+            chunks.append(cur); cur, cw = [], 0
+        cur.append(x); cw += w
+    if cur: chunks.append(cur)
+    n = len(chunks)
+    return [{'t': title + (' (%d/%d)' % (k + 1, n) if n > 1 else ''), 'h': ''.join(c), **({'sub': sub} if sub else {})} for k, c in enumerate(chunks)]
+
 # ---- szerkezet felbontása ----
 def split_level(ls, level):
     """visszaad: (intro_sorok, [(cím, sorok)])"""
@@ -138,18 +180,18 @@ for title, ls in top:
     intro, subs = split_level(ls, 3)
     cards, check = [], []
     if any(x.strip() for x in intro):
-        cards.append({'t': 'Áttekintés', 'h': render_block(intro)})
+        cards += make_cards('Áttekintés', intro)
     for st, sl in subs:
         if st.startswith('Önellenőrzés'):
             check = parse_self_check(sl); continue
         sintro, s4 = split_level(sl, 4)
         if s4 and len(s4) >= 3:
             if any(x.strip() for x in sintro):
-                cards.append({'t': inline(st), 'h': render_block(sintro)})
+                cards += make_cards(inline(st), sintro)
             for t4, l4 in s4:
-                cards.append({'t': inline(t4), 'h': render_block(l4), 'sub': inline(st)})
+                cards += make_cards(inline(t4), l4, inline(st))
         else:
-            cards.append({'t': inline(st), 'h': render_block(sl)})
+            cards += make_cards(inline(st), sl)
     if key == 'T':
         title = 'Bevezető: a vizsga és a közös térkép'
     lessons.append({'id': key, 'title': inline(title), 'cards': cards, 'check': check})

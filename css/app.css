@@ -79,7 +79,8 @@ h3 { font-size: 1rem; margin: 1.2rem 0 .5rem; }
 .pager-prog .on { background: var(--ink); }
 .lcard { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); padding: 1rem .9rem 1.1rem; min-height: 50vh; }
 .lcard-sub { font-size: .82rem; color: var(--muted); margin: 0 0 .2rem; }
-.pager-nav { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .7rem; padding: .5rem 0; background: var(--paper); }
+.pager-nav { position: sticky; bottom: calc(56px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .7rem; padding: .35rem 0; background: var(--paper); }
+.pager-nav .btn { min-height: 40px; padding: .45rem .9rem; }
 .pager-n { font: .9rem var(--mono); color: var(--muted); }
 .prose p { margin: .5rem 0; }
 .prose ul, .prose ol { padding-left: 1.2rem; margin: .4rem 0; }
@@ -190,3 +191,6 @@ pre.gretl mark { background: var(--mark); font-weight: 700; padding: 0 2px; }
 
 @media (min-width: 600px) { body { font-size: 17px; } .hero-out { font-size: .9rem; } pre.gretl { font-size: .82rem; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.num-wrap { display: flex; gap: .3rem; }
+.pm { flex: none; width: 2.6rem; min-height: 44px; border: 1px solid #A9B4AD; border-radius: var(--r); background: #F3F5F2; font: 600 1.1rem var(--mono); cursor: pointer; }
+.part { grid-template-columns: 1fr minmax(9.5rem, 11rem); }

@@ -94,7 +94,10 @@ export class ItemView {
       if (p.choice) {
         ctl = h('div', { class: 'seg' }, ...p.choice.map((c, j) => h('button', { class: 'segb' + (Number(this.ans.p[i]) === j && this.ans.p[i] !== undefined ? ' sel' : ''), onclick: (ev) => { if (this.checked) return; this.ans.p[i] = j; [...ev.currentTarget.parentNode.children].forEach((x, k) => x.classList.toggle('sel', k === j)); this.o.onChange && this.o.onChange(); } }, c)));
       } else {
-        ctl = h('input', { class: 'num', type: 'text', inputmode: p.int ? 'numeric' : 'decimal', autocomplete: 'off', placeholder: p.int ? 'egész' : '0,000', value: this.ans.p[i] ?? '', oninput: (ev) => { this.ans.p[i] = ev.target.value; this.o.onChange && this.o.onChange(); } });
+        const inp = h('input', { class: 'num', type: 'text', inputmode: p.int ? 'numeric' : 'decimal', autocomplete: 'off', placeholder: p.int ? 'egész' : '0,000', value: this.ans.p[i] ?? '', oninput: (ev) => { this.ans.p[i] = ev.target.value; this.o.onChange && this.o.onChange(); } });
+        // iPhone tizedes billentyűzetén nincs mínusz: előjelváltó gomb
+        const pm = p.int ? null : h('button', { class: 'pm', type: 'button', 'aria-label': 'Előjelváltás', onclick: (ev) => { ev.preventDefault(); if (this.checked) return; const v = (inp.value || '').trim(); inp.value = /^[-−]/.test(v) ? v.replace(/^[-−]\s*/, '') : '−' + v; this.ans.p[i] = inp.value; this.o.onChange && this.o.onChange(); inp.focus(); } }, '±');
+        ctl = h('span', { class: 'num-wrap' }, pm, inp);
       }
       const row = h('label', { class: 'part' }, h('span', { class: 'part-l' }, p.l), ctl, h('span', { class: 'part-fb' }));
       this.body.append(row); return row;
