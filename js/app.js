@@ -3,6 +3,8 @@ import { BANK, MOCK_ITEMS, MOCKS } from './data/bank.js';
 import { OUTPUTS } from './data/outputs.js';
 import { HYP, HYP_FIELDS } from './data/hypotheses.js';
 import { DRILLS, MOCK_GENS } from './drills.js';
+import { EXAM_CALC } from './examcalc.js';
+const ALLD = { ...DRILLS, ...EXAM_CALC };
 import { store, save, lessonState, recordItem, recordDrill, hypState, rateHyp, hypQuizResult, isDue, resetAll, exportData, importData, storageOk } from './store.js';
 import { h, ItemView, resolveItem, refify, CX_OPTS, cxIndex } from './ui.js';
 import { STATEMENTS } from './data/statements.js';
@@ -265,7 +267,8 @@ route(/^\/gyak$/, () => {
     h('a', { class: 'li', href: '#/allitas' }, h('span', { class: 'li-t' }, 'Állítás-pörgető (minden elméleti kérdés)'), h('span', { class: 'li-s' }, STATEMENTS.length + ' állítás · igaz/hamis és generált vizsgakérdések, magyarázattal')),
     h('a', { class: 'li', href: '#/gyak/bank' }, h('span', { class: 'li-t' }, 'Feladatbank vizsgaformátumban'), h('span', { class: 'li-s' }, solved + '/' + cnt + ' hibátlanul megoldva · normál és komplex FV, számolás, szöveges')),
     h('a', { class: 'li', href: '#/gyak/gretl' }, h('span', { class: 'li-t' }, 'GRETL-output olvasása'), h('span', { class: 'li-s' }, OUTPUTS.length + ' valódi output, kitakart (NA) értékekkel')),
-    h('a', { class: 'li', href: '#/gyak/drill' }, h('span', { class: 'li-t' }, 'Számolási drill'), h('span', { class: 'li-s' }, Object.keys(DRILLS).length + ' feladattípus véletlen számokkal')),
+    h('a', { class: 'li', href: '#/gyak/vszam' }, h('span', { class: 'li-t' }, 'Vizsgaformátumú számolás'), h('span', { class: 'li-s' }, 'teljes GRETL-output + a tanár szövegezése · ' + Object.keys(EXAM_CALC).length + ' feladattípus')),
+    h('a', { class: 'li', href: '#/gyak/drill' }, h('span', { class: 'li-t' }, 'Számolási drill (képletgyakorlás)'), h('span', { class: 'li-s' }, Object.keys(DRILLS).length + ' feladattípus véletlen számokkal')),
     h('a', { class: 'li', href: '#/hibak' }, h('span', { class: 'li-t' }, 'Hibanapló'), h('span', { class: 'li-s' }, store.errors.length + ' bejegyzés')),
     h('a', { class: 'li', href: '#/gyak/szabaly' }, h('span', { class: 'li-t' }, 'Számolási szabályok'), h('span', { class: 'li-s' }, 'levágás 3 tizedesre, hogyan ellenőriz az app'))));
 });
@@ -328,16 +331,28 @@ route(/^\/gyak\/drill$/, () => {
   $main.append(h('div', { class: 'list' }, h('a', { class: 'li', href: '#/gyak/drill/mix' }, h('span', { class: 'li-t' }, 'Vegyes (mind)'), h('span', { class: 'li-s' }, 'véletlen sorrendben az összes típus')),
     ...Object.entries(DRILLS).map(([k, d]) => { const r = store.drills[k]; return h('a', { class: 'li', href: '#/gyak/drill/' + k }, h('span', { class: 'li-t' }, d.title), h('span', { class: 'li-s' }, LNAME[d.lesson] + (r ? ' · ' + r.right + '/' + r.tries + ' hibátlan' : ''))); })));
 });
+route(/^\/gyak\/vszam$/, () => {
+  bar('Vizsgaformátumú számolás', '#/gyak');
+  $main.append(h('p', { class: 'lead' }, 'Úgy, mint a vizsgán: felül az esettanulmány szövege és a teljes GRETL-output, alatta a kérdés a tanár szövegezésével. A számokat neked kell kiolvasni az outputból. Minden alkalommal új output.'),
+    h('p', { class: 'hint' }, 'Levágás: a megoldókulcs a koefficienseket és az R²-et 3 tizedesre levágva helyettesíti be (pl. −3,784 + 0,402·30 …), és a végeredményt is levágja. A pontos outputértékekkel kapott eredményt is elfogadjuk. Telefonon a széles outputot oldalra húzva görgetheted.'));
+  const grp = (t, ks) => [h('h2', { class: 'sec' }, t), h('div', { class: 'list' }, ...ks.map(k => { const d = EXAM_CALC[k], r = store.drills[k]; return h('a', { class: 'li', href: '#/gyak/drill/' + k }, h('span', { class: 'li-t' }, d.title), h('span', { class: 'li-s' }, LNAME[d.lesson] + (r ? ' · ' + r.right + '/' + r.tries + ' hibátlan' : ''))); }))];
+  const ks = Object.keys(EXAM_CALC);
+  $main.append(h('div', { class: 'list' }, h('a', { class: 'li', href: '#/gyak/drill/vmix' }, h('span', { class: 'li-t' }, 'Vegyes (mind)'), h('span', { class: 'li-s' }, 'véletlen sorrendben az összes vizsgaformátumú feladat'))),
+    ...grp('OLS-esettanulmány (számolás, 6 p)', ks.filter(k => /^v(t|F|pred|fext|fgrp|ci|white)$/.test(k))),
+    ...grp('Logit-esettanulmány (számolás, 6 p)', ks.filter(k => k.startsWith('vlog'))),
+    ...grp('TSLS és FE/RE: szöveges feladat (6 p)', ks.filter(k => /^v(sarg|hausIV|bp|hausP|feF)$/.test(k))));
+});
 route(/^\/gyak\/drill\/(\w+)$/, (key) => {
-  const keys = Object.keys(DRILLS); if (key !== 'mix' && !DRILLS[key]) return go('#/gyak/drill');
-  bar(key === 'mix' ? 'Vegyes drill' : DRILLS[key].title, '#/gyak/drill');
+  const keys = key === 'vmix' ? Object.keys(EXAM_CALC) : Object.keys(DRILLS); if (key !== 'mix' && key !== 'vmix' && !ALLD[key]) return go('#/gyak/drill');
+  const back = key === 'vmix' || EXAM_CALC[key] ? '#/gyak/vszam' : '#/gyak/drill';
+  bar(key === 'mix' ? 'Vegyes drill' : key === 'vmix' ? 'Vegyes vizsgaszámolás' : ALLD[key].title, back);
   const host = h('div'); $main.append(host); let n = 0, good = 0;
   const next = () => {
     host.innerHTML = '';
-    const k = key === 'mix' ? pick(keys) : key; const d = DRILLS[k]; const g = d.gen();
+    const k = key === 'mix' || key === 'vmix' ? pick(keys) : key; const d = ALLD[k]; const g = d.gen();
     const it = { id: 'drill', lesson: d.lesson, type: 'calc', pts: 6, stem: g.stem, parts: g.parts, sol: g.sol };
-    host.append(h('p', { class: 'hint center' }, (key === 'mix' ? d.title + ' · ' : '') + (n ? good + ' / ' + n + ' hibátlan ebben a körben' : 'Új feladat')));
-    const v = new ItemView(it, { num: 'Drill', onCheck: r => { n++; const ok = r.ok === true || r.ok === 'near'; if (ok) good++; recordDrill(k, d.lesson, ok, ok ? null : { src: 'drill', label: d.title + ': ' + strip(g.stem).slice(0, 120), user: r.errs.map(e => e.label + ': ' + e.user).join('; '), correct: r.errs.map(e => e.label + ': ' + e.correct).join('; ') }); nb.hidden = false; } });
+    host.append(h('p', { class: 'hint center' }, (key === 'mix' || key === 'vmix' ? d.title + ' · ' : '') + (n ? good + ' / ' + n + ' hibátlan ebben a körben' : 'Új feladat')));
+    const v = new ItemView(it, { num: EXAM_CALC[k] ? 'Vizsgafeladat' : 'Drill', onCheck: r => { n++; const ok = r.ok === true || r.ok === 'near'; if (ok) good++; recordDrill(k, d.lesson, ok, ok ? null : { src: 'drill', label: d.title + ': ' + strip((g.stem.match(/<p class="q-exam">([\s\S]*?)<\/p>/) || [0, g.stem])[1]).slice(0, 180), user: r.errs.map(e => e.label + ': ' + e.user).join('; '), correct: r.errs.map(e => e.label + ': ' + e.correct).join('; ') }); nb.hidden = false; } });
     const nb = h('button', { class: 'btn primary wide', hidden: true, onclick: () => { next(); window.scrollTo(0, 0); } }, 'Új számokkal');
     host.append(v.el, nb);
   };

@@ -41,7 +41,7 @@ export function pStr(p) {
   if (p < 0.0001) return p.toExponential(2).replace('.', ',').replace('e', 'e');
   return fmt(p, 4);
 }
-const DEC = ['minden standard szinten elvetjük', '5%-on és 10%-on elvetjük, 1%-on elfogadjuk', 'csak 10%-on vetjük el', 'minden standard szinten elfogadjuk'];
+export const DEC = ['minden standard szinten elvetjük', '5%-on és 10%-on elvetjük, 1%-on elfogadjuk', 'csak 10%-on vetjük el', 'minden standard szinten elfogadjuk'];
 export function decIdx(p) { return p < 0.01 ? 0 : p < 0.05 ? 1 : p < 0.10 ? 2 : 3; }
 const f3 = x => fmt(x);
 
