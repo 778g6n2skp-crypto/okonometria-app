@@ -1,9 +1,12 @@
 import { LESSONS } from './data/lessons.js';
-import { BANK, MOCK_ITEMS, MOCKS } from './data/bank.js';
+import { BANK as BANK_ALL, MOCK_ITEMS, MOCKS } from './data/bank.js';
+// Output nélküli, kézzel kiemelt számokkal megadott számolások helyett a vizsgaformátumú generátorok futnak (EXAM_CALC).
+const BANK = BANK_ALL.filter(i => !(i.type === 'calc' && !i.ctx));
 import { OUTPUTS } from './data/outputs.js';
 import { HYP, HYP_FIELDS } from './data/hypotheses.js';
 import { DRILLS, MOCK_GENS } from './drills.js';
-import { EXAM_CALC } from './examcalc.js';
+import { EXAM_CALC, XC_GENS } from './examcalc.js';
+Object.assign(MOCK_GENS, XC_GENS);
 const ALLD = { ...DRILLS, ...EXAM_CALC };
 import { store, save, lessonState, recordItem, recordDrill, hypState, rateHyp, hypQuizResult, isDue, resetAll, exportData, importData, storageOk } from './store.js';
 import { h, ItemView, resolveItem, refify, CX_OPTS, cxIndex } from './ui.js';
@@ -18,7 +21,7 @@ const $timer = document.getElementById('bar-timer');
 const TOPICS = LESSONS.filter(l => l.id !== 'T');
 const LNAME = { L0: 'Alapfogalmak', L1: 'OLS', L2: 'Modellszelekció', L3: 'Diagnosztika', L4: 'Medián', L5: 'TSLS', L6: 'Panel', L7: 'Logit/probit', L8: 'Vizsgatechnika' };
 const outputItem = o => ({ id: o.id, lesson: o.lesson, type: 'calc', pts: 6, stem: '<b>' + o.title + '</b><pre class="gretl">' + o.out.replace(/⟦(NA\d):([^⟧]*)⟧/g, (m, na, orig) => '<mark>' + na + '</mark>' + ' '.repeat(Math.max(0, orig.length - na.length))) + '</pre>', parts: o.parts, sol: o.sol });
-const ITEM_BY_ID = Object.fromEntries([...BANK, ...MOCK_ITEMS].map(i => [i.id, i]).concat(OUTPUTS.map(o => [o.id, outputItem(o)])));
+const ITEM_BY_ID = Object.fromEntries([...BANK_ALL, ...MOCK_ITEMS].map(i => [i.id, i]).concat(OUTPUTS.map(o => [o.id, outputItem(o)])));
 const strip = s => String(s).replace(/<[^>]+>/g, '');
 
 // ---------------- haladás ----------------
@@ -83,7 +86,7 @@ route(/^\/$/, () => {
     h('a', { class: 'todo-a', href: '#/hip/ismetles' }, h('b', {}, 'Hipotéziskártyák ismétlése'), h('span', {}, due ? due + ' esedékes kártya' : 'Mára kész; holnap újak jönnek')),
     next ? h('a', { class: 'todo-a', href: '#/lecke/' + next.id + '/' + (lessonState(next.id).card || 0) }, h('b', {}, 'Folytasd: ' + strip(next.title)), h('span', {}, 'kártyák, a végén ellenőrző kérdések')) : null,
     h('a', { class: 'todo-a', href: '#/gyak/bank' }, h('b', {}, 'Feladatbank'), h('span', {}, 'a még nem megoldott és a rontott feladatok jönnek előbb')),
-    h('a', { class: 'todo-a', href: '#/gyak/drill' }, h('b', {}, 'Számolási drill'), h('span', {}, 'véletlen számokkal, 3 tizedesre levágva')),
+    h('a', { class: 'todo-a', href: '#/gyak/vszam' }, h('b', {}, 'Számolás vizsgaformátumban'), h('span', {}, 'teljes GRETL-output, a tanár szövegezése, 3 tizedesre levágva')),
     errs ? h('a', { class: 'todo-a', href: '#/hibak' }, h('b', {}, 'Hibanapló'), h('span', {}, errs + ' bejegyzés; a rontott feladatok újragyakorolhatók')) : null,
   );
   $main.append(todo);
@@ -265,10 +268,9 @@ route(/^\/gyak$/, () => {
   const cnt = BANK.length, solved = BANK.filter(i => (store.items[i.id] || {}).last === 'ok').length;
   $main.append(h('div', { class: 'list' },
     h('a', { class: 'li', href: '#/allitas' }, h('span', { class: 'li-t' }, 'Állítás-pörgető (minden elméleti kérdés)'), h('span', { class: 'li-s' }, STATEMENTS.length + ' állítás · igaz/hamis és generált vizsgakérdések, magyarázattal')),
-    h('a', { class: 'li', href: '#/gyak/bank' }, h('span', { class: 'li-t' }, 'Feladatbank vizsgaformátumban'), h('span', { class: 'li-s' }, solved + '/' + cnt + ' hibátlanul megoldva · normál és komplex FV, számolás, szöveges')),
+    h('a', { class: 'li', href: '#/gyak/bank' }, h('span', { class: 'li-t' }, 'Feladatbank vizsgaformátumban'), h('span', { class: 'li-s' }, solved + '/' + cnt + ' hibátlanul megoldva · normál és komplex FV, esettanulmányos számolás, szöveges')),
     h('a', { class: 'li', href: '#/gyak/gretl' }, h('span', { class: 'li-t' }, 'GRETL-output olvasása'), h('span', { class: 'li-s' }, OUTPUTS.length + ' valódi output, kitakart (NA) értékekkel')),
-    h('a', { class: 'li', href: '#/gyak/vszam' }, h('span', { class: 'li-t' }, 'Vizsgaformátumú számolás'), h('span', { class: 'li-s' }, 'teljes GRETL-output + a tanár szövegezése · ' + Object.keys(EXAM_CALC).length + ' feladattípus')),
-    h('a', { class: 'li', href: '#/gyak/drill' }, h('span', { class: 'li-t' }, 'Számolási drill (képletgyakorlás)'), h('span', { class: 'li-s' }, Object.keys(DRILLS).length + ' feladattípus véletlen számokkal')),
+    h('a', { class: 'li', href: '#/gyak/vszam' }, h('span', { class: 'li-t' }, 'Számolás (vizsgaformátumban)'), h('span', { class: 'li-s' }, 'teljes GRETL-output + a tanár szövegezése · ' + Object.keys(EXAM_CALC).length + ' feladattípus, mindig új számokkal')),
     h('a', { class: 'li', href: '#/hibak' }, h('span', { class: 'li-t' }, 'Hibanapló'), h('span', { class: 'li-s' }, store.errors.length + ' bejegyzés')),
     h('a', { class: 'li', href: '#/gyak/szabaly' }, h('span', { class: 'li-t' }, 'Számolási szabályok'), h('span', { class: 'li-s' }, 'levágás 3 tizedesre, hogyan ellenőriz az app'))));
 });
@@ -325,25 +327,28 @@ route(/^\/gyak\/gretl\/([\w-]+)$/, (id) => {
 });
 
 // ---- drill ----
-route(/^\/gyak\/drill$/, () => {
+route(/^\/gyak\/drill$/, () => go('#/gyak/vszam'));
+route(/^\/gyak\/drill-regi$/, () => {
   bar('Számolási drill', '#/gyak');
   $main.append(h('p', { class: 'lead' }, 'Minden alkalommal új számok. A helyes eredményt a kód számolja; 3 tizedesre levágva add meg.'));
   $main.append(h('div', { class: 'list' }, h('a', { class: 'li', href: '#/gyak/drill/mix' }, h('span', { class: 'li-t' }, 'Vegyes (mind)'), h('span', { class: 'li-s' }, 'véletlen sorrendben az összes típus')),
     ...Object.entries(DRILLS).map(([k, d]) => { const r = store.drills[k]; return h('a', { class: 'li', href: '#/gyak/drill/' + k }, h('span', { class: 'li-t' }, d.title), h('span', { class: 'li-s' }, LNAME[d.lesson] + (r ? ' · ' + r.right + '/' + r.tries + ' hibátlan' : ''))); })));
 });
 route(/^\/gyak\/vszam$/, () => {
-  bar('Vizsgaformátumú számolás', '#/gyak');
-  $main.append(h('p', { class: 'lead' }, 'Úgy, mint a vizsgán: felül az esettanulmány szövege és a teljes GRETL-output, alatta a kérdés a tanár szövegezésével. A számokat neked kell kiolvasni az outputból. Minden alkalommal új output.'),
+  bar('Számolás vizsgaformátumban', '#/gyak');
+  $main.append(h('p', { class: 'lead' }, 'Az app összes számolása ilyen, úgy, mint a vizsgán: felül az esettanulmány szövege és a teljes GRETL-output, alatta a kérdés a tanár szövegezésével. A számokat neked kell kiolvasni az outputból. Minden alkalommal új output.'),
     h('p', { class: 'hint' }, 'Levágás: a megoldókulcs a koefficienseket és az R²-et 3 tizedesre levágva helyettesíti be (pl. −3,784 + 0,402·30 …), és a végeredményt is levágja. A pontos outputértékekkel kapott eredményt is elfogadjuk. Telefonon a széles outputot oldalra húzva görgetheted.'));
   const grp = (t, ks) => [h('h2', { class: 'sec' }, t), h('div', { class: 'list' }, ...ks.map(k => { const d = EXAM_CALC[k], r = store.drills[k]; return h('a', { class: 'li', href: '#/gyak/drill/' + k }, h('span', { class: 'li-t' }, d.title), h('span', { class: 'li-s' }, LNAME[d.lesson] + (r ? ' · ' + r.right + '/' + r.tries + ' hibátlan' : ''))); }))];
   const ks = Object.keys(EXAM_CALC);
   $main.append(h('div', { class: 'list' }, h('a', { class: 'li', href: '#/gyak/drill/vmix' }, h('span', { class: 'li-t' }, 'Vegyes (mind)'), h('span', { class: 'li-s' }, 'véletlen sorrendben az összes vizsgaformátumú feladat'))),
-    ...grp('OLS-esettanulmány (számolás, 6 p)', ks.filter(k => /^v(t|F|pred|fext|fgrp|ci|white)$/.test(k))),
+    ...grp('OLS-esettanulmány (számolás, 6 p)', ks.filter(k => /^v(t|F|R2|pred|fext|fgrp|ci|white|reset)$/.test(k))),
+    ...grp('Panel (FE) – számolás', ks.filter(k => k === 'vfe')),
     ...grp('Logit-esettanulmány (számolás, 6 p)', ks.filter(k => k.startsWith('vlog'))),
     ...grp('TSLS és FE/RE: szöveges feladat (6 p)', ks.filter(k => /^v(sarg|hausIV|bp|hausP|feF)$/.test(k))));
 });
 route(/^\/gyak\/drill\/(\w+)$/, (key) => {
-  const keys = key === 'vmix' ? Object.keys(EXAM_CALC) : Object.keys(DRILLS); if (key !== 'mix' && key !== 'vmix' && !ALLD[key]) return go('#/gyak/drill');
+  if (key === 'mix') key = 'vmix';
+  const keys = key === 'vmix' ? Object.keys(EXAM_CALC) : Object.keys(DRILLS); if (key !== 'vmix' && !ALLD[key]) return go('#/gyak/vszam');
   const back = key === 'vmix' || EXAM_CALC[key] ? '#/gyak/vszam' : '#/gyak/drill';
   bar(key === 'mix' ? 'Vegyes drill' : key === 'vmix' ? 'Vegyes vizsgaszámolás' : ALLD[key].title, back);
   const host = h('div'); $main.append(host); let n = 0, good = 0;

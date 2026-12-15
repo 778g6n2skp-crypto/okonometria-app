@@ -2,7 +2,8 @@
 // GRETL-output jelenik meg (mint a vizsgán), a kérdés a próba-ZH / típusfeladatok szövegezését követi.
 // Levágás: a megoldókulcs a koefficienseket és az R²-et 3 tizedesre levágva helyettesíti be (pl. −3,784 + 0,402·30 …);
 // a pontos (outputban látható) értékekkel számolt eredményt is elfogadjuk.
-import { T, fmt, rnd, pick, shuffle } from './calc.js';
+import { T, fmtFixed, rnd, pick, shuffle } from './calc.js';
+const fmt = (x, d = 3) => fmtFixed(x, d);
 import { pF, pChi, pT2, pStr, DEC, decIdx } from './drills.js';
 
 // ---------- GRETL-formázás ----------
@@ -12,6 +13,8 @@ const s6 = x => (x !== 0 && Math.abs(x) < 1e-4 ? expFmt(x, 5) : cm(x.toPrecision
 const s4 = x => cm(x.toPrecision(4));
 const st = x => (Math.abs(x) >= 1 ? cm(x.toPrecision(7)) : cm(x.toFixed(6)));
 const pv = p => (p < 1e-4 ? expFmt(p, 2).replace(/e-(\d\d)$/, 'e-0$1') : cm(p.toFixed(4)));
+// nagyon nagy |z|-nél a p alulcsordul: aszimptotikus közelítés 2·φ(z)/|z|, tízes alapú kitevővel
+const pvTiny = z => { const a = Math.abs(z); const l10 = Math.log10(2) - a * a / 2 / Math.LN10 - Math.log10(a * Math.sqrt(2 * Math.PI)); const e = Math.floor(l10); const m = Math.pow(10, l10 - e); return cm(m.toFixed(2)) + 'e-' + String(-e).padStart(3, '0'); };
 const stars = p => (p < 0.01 ? '***' : p < 0.05 ? '**' : p < 0.1 ? '*' : '');
 const r6 = x => Number(x.toPrecision(6));
 const pZ = z => pChi(z * z, 1);
@@ -24,7 +27,8 @@ function coefTable(rows, statName = 't-ratio') {
   const L = ['             coefficient   std. error   ' + statName.padEnd(9) + '  p-value', '  ' + '-'.repeat(58)];
   for (const r of rows) {
     const b = r.mask === 'b' ? NA : s6(r.b), se = r.mask === 'se' ? NA : s6(r.se), t = r.mask === 't' ? NA : s4(r.t);
-    L.push('  ' + r.name.padEnd(10) + ' ' + b.padStart(11) + '   ' + se.padStart(11) + '   ' + t.padStart(8) + '   ' + pv(r.p).padEnd(10) + ' ' + stars(r.p));
+    const ps = r.p > 0 ? pv(r.p) : pvTiny(r.t);
+    L.push('  ' + r.name.padEnd(10) + ' ' + b.padStart(11) + '   ' + se.padStart(11) + '   ' + t.padStart(8) + '   ' + ps.padEnd(10) + ' ' + stars(r.p));
   }
   return L.join('\n');
 }
@@ -154,7 +158,7 @@ function genTest(key) {
   else { const df = t.df || (key === 'sargan' ? 1 : key === 'hausIV' ? 1 : 3); out = t.out(chiForP(p, df), p, df); }
   const d = decIdx(p), dec = DEC[d];
   const lvl = d === 0 ? '(minden standard szinten) elvetjük' : d === 3 ? '(minden standard szinten) elfogadjuk' : d === 1 ? '5%-on és 10%-on elvetjük, 1%-on elfogadjuk' : 'csak 10%-on vetjük el, 5%-on és 1%-on elfogadjuk';
-  const model = `<b>Mintaválasz:</b> H0: ${t.H0[0].toLowerCase()}; H1: ${t.h1}. Mivel a p-érték ${p < 1e-4 ? 'gyakorlatilag 0' : '= ' + pv(p)}, ezért a nullhipotézist ${lvl}. ${d === 0 || d === 3 ? 'Következmény' : 'Következmény (5%-os szinten)'}: ${rej5 ? t.rej : t.acc}.`;
+  const model = `<b>Mintaválasz:</b> H0: ${t.H0[0][0].toLowerCase() + t.H0[0].slice(1)}; H1: ${t.h1}. Mivel a p-érték ${p < 1e-4 ? 'gyakorlatilag 0' : '= ' + pv(p)}, ezért a nullhipotézist ${lvl}. ${d === 0 || d === 3 ? 'Következmény' : 'Következmény (5%-os szinten)'}: ${rej5 ? t.rej : t.acc}.`;
   const oH = shuffle([0, 1, 2, 3]), oK = shuffle([0, 1, 2, 3]);
   return {
     stem: CASE_TXT[t.case]() + `<pre class="gretl">${out}</pre>` + q(t.q) + '<p class="hint">A vizsgán ezt néhány mondatban írod le (6 pont): hipotézisek → p-érték és döntés (szinttel) → következmény. Itt a három elemet választva gyakorolod, utána a mintaválaszt is látod.</p>',
@@ -189,9 +193,16 @@ export const EXAM_CALC = {
     const names = o.rows.slice(1).map(r => r.name);
     const desc = names.map((nm, i) => `${key === 'lakas' ? sc.vars[i + 1].xl : nm} = ${x[i]}`).join(', ');
     const units = ['millió Ft', 'mrd Ft', 'ezer Ft', 'Ft'];
+    const base = `ŷ = ${f3(bt[0])} ${names.map((nm, i) => `${bt[i + 1] < 0 ? '−' : '+'} ${f3(Math.abs(bt[i + 1]))}·${x[i]}`).join(' ')} = <b>${fmt(v)} ${sc.unit}</b>.${altNote(v, va)} A megoldókulcs a koefficienseket 3 tizedesre levágva helyettesíti be.`;
+    if (Math.random() < 0.5) {
+      let y = T(v + rnd(-6, 6, 1) * (key === 'lakas' ? 1 : 0.6), 1); if (Math.abs(y - v) < 0.05) y = T(v + 1.7, 1); const e = y - v, ea = y - va;
+      return { stem: html + q(`Egy ${sc.obj.replace(/ra$/, '')} jellemzői: ${desc}; a tényleges ${key === 'lakas' ? 'kínálati ára' : 'nettó árbevétele'} ${fmt(y, 1)} ${sc.unit}. Számolja ki a Modell 1 alapján a predikciót és a reziduumot! Alul- vagy felülbecsüli a modell a tényleges értéket?`),
+        parts: [{ l: `Predikció (${sc.unit})`, f: () => v, alts: [() => va] }, { l: 'Reziduum (e = y − ŷ)', f: () => e, alts: [() => ea] }, { l: 'A modell…', choice: ['alulbecsül', 'felülbecsül'], f: () => (e > 0 ? 0 : 1) }],
+        sol: `${base} e = y − ŷ = ${fmt(y, 1)} − ${fmt(v)} = <b>${fmt(e)}</b> → ${e > 0 ? 'e &gt; 0: a tényleges érték nagyobb, a modell kevesebbet mondott → <b>alulbecsül</b>' : 'e &lt; 0: a tényleges érték kisebb, a modell többet mondott → <b>felülbecsül</b>'}.` };
+    }
     return { stem: html + q(`Számolja ki a becsült ${key === 'lakas' ? 'kínálati árat' : 'nettó árbevételt'} a Modell 1 alapján egy olyan ${sc.obj}, amely a következő jellemzőkkel bír: ${desc}. (Jelölje a prediktált érték mértékegységét is!)`),
       parts: [{ l: 'Prediktált érték', f: () => v, alts: [() => va] }, { l: 'Mértékegység', choice: units, f: () => units.indexOf(sc.unit) }],
-      sol: `ŷ = ${f3(bt[0])} ${names.map((nm, i) => `${bt[i + 1] < 0 ? '−' : '+'} ${f3(Math.abs(bt[i + 1]))}·${x[i]}`).join(' ')} = <b>${fmt(v)} ${sc.unit}</b>.${altNote(v, va)} A megoldókulcs a koefficienseket 3 tizedesre levágva helyettesíti be; a mértékegység az eredményváltozóé (${o.sc.dep}: ${sc.unit}).` };
+      sol: `${base} A mértékegység az eredményváltozóé (${o.sc.dep}: ${sc.unit}).` };
   } },
   vfext: { title: 'OLS: F-teszt a bővített modellel szemben', lesson: 'L2', gen() {
     const o = genOLS(pick(['lakas', 'ceg'])); const [what, qq] = pick(o.sc.ext); const R0 = tr(o.R2); const R1 = tr(R0 + rnd(0.002, 0.02, 3)); const p1 = o.p + qq; const d2 = o.n - p1;
@@ -260,4 +271,85 @@ export const EXAM_CALC = {
   vbp: { title: 'Szöveges: Breusch–Pagan-teszt', lesson: 'L6', gen: () => genTest('bp') },
   vhausP: { title: 'Szöveges: Hausman (RE vs. FE)', lesson: 'L6', gen: () => genTest('hausP') },
   vfeF: { title: 'Szöveges: fix hatások F-tesztje', lesson: 'L6', gen: () => genTest('feF') },
+};
+
+// ---------- további típusok (a régi képletdrill helyett, output-formátumban) ----------
+function olsOutMask(o, mask) { // R² / korrigált R² kitakarása
+  let h = olsOut(o);
+  if (mask.r2) h = h.replace(o.R2.toFixed(6).replace('.', ','), 'NA'.padStart(8)).replace(st(o.adj), 'NA'.padStart(st(o.adj).length));
+  return markNA(h);
+}
+function genFE() {
+  const bal = Math.random() < 0.5;
+  const N = bal ? pick([19, 25, 30, 40, 60]) : pick([80, 97, 110]), Tt = pick([4, 5, 6]);
+  const n = bal ? N * Tt : Math.round(N * rnd(3.5, 5, 2)), k = 3, df = n - (N + k);
+  const rols = Number(rnd(0.02, 0.3, 6).toFixed(6)), rfe = Number((rols + rnd(0.15, 0.45, 6)).toFixed(6)), rw = Number(rnd(0.08, Math.min(0.5, rfe - 0.02), 6).toFixed(6));
+  const names = bal ? ['Inflation', 'GovBudget', 'Unemp'] : ['l_y_1', 'l_s', 'l_n'];
+  const rows = [['const', 0.5, 3], ...names.map(nm => [nm, 0.01, 0.4])].map(([name, a, b]) => { const se = r6(rnd(a * 0.2, b * 0.3, 6) || 0.01); const t = rnd(-4.5, 4.5, 3) || 0.4; const bb = r6(se * t); return { name, b: bb, se, t: bb / se, p: pT2(bb / se, df) }; });
+  const fixF = ((rfe - rols) / (N - 1)) / ((1 - rfe) / df), anF = (rfe / (N - 1 + k)) / ((1 - rfe) / df);
+  return { bal, N, Tt, n, k, df, rols, rfe, rw, names, rows, fixF, anF, pfix: pF(fixF, N - 1, df), pan: pF(anF, N - 1 + k, df) };
+}
+function feOut(o, mask) {
+  const txt = o.bal ? `<p>Az eurózóna ${o.N} országának GDP-növekedését (GDPgr, %) magyarázzuk az inflációval (Inflation), az államháztartás egyenlegével (GovBudget) és a munkanélküliségi rátával (Unemp) ${o.Tt} év kiegyensúlyozott paneladatain. A pooled OLS-modell R²-e ${o.rols.toFixed(6).replace('.', ',')}. Az FE-becslés (Model 4):</p>`
+    : `<p>Országok GDP-növekedését (gr_y) magyarázzuk kiegyensúlyozatlan paneladatokon (${o.N} ország, ${o.n} megfigyelés) az l_y_1, l_s és l_n változókkal. A pooled OLS-modell R²-e ${o.rols.toFixed(6).replace('.', ',')}. Az FE-becslés (Model 4):</p>`;
+  const df = mask.df ? 'NA' : o.df, q1 = o.N - 1 + o.k, qf = o.N - 1;
+  return markNA(txt + `<pre class="gretl">Model 4: Fixed-effects, using ${o.n} observations\nIncluded ${o.N} cross-sectional units\n${o.bal ? 'Time-series length = ' + o.Tt : 'Time-series length: minimum 2, maximum 6'}\nDependent variable: ${o.bal ? 'GDPgr' : 'gr_y'}\n\n${coefTable(o.rows)}\n\n${[
+    pair('LSDV R-squared', o.rfe.toFixed(6).replace('.', ','), 'Within R-squared', o.rw.toFixed(6).replace('.', ',')),
+    pair(`LSDV F(${mask.an ? 'NA' : q1}, ${df})`, mask.an ? 'NA' : st(o.anF), 'P-value(F)', pv(o.pan))].join('\n')}\n\nTest for differing group intercepts -\n  Null hypothesis: The groups have a common intercept\n  Test statistic: F(${mask.fix ? 'NA' : qf}, ${df}) = ${mask.fix ? 'NA' : st(o.fixF)}\n  with p-value = ${pv(o.pfix)}</pre>`);
+}
+
+Object.assign(EXAM_CALC, {
+  vR2: { title: 'OLS: R² és korrigált R² az outputból', lesson: 'L1', gen() {
+    const o = genOLS(pick(['lakas', 'ceg'])); const sd = Number(st(o.sd).replace(',', '.')), ssr = Number(st(o.SSR).replace(',', '.'));
+    const SST = (o.n - 1) * sd * sd, R = 1 - ssr / SST, A = 1 - (1 - R) * (o.n - 1) / o.df, Aa = 1 - (1 - tr(R)) * (o.n - 1) / o.df;
+    return { stem: olsOutMask(o, { r2: true }) + q('Az outputban az R-squared és az Adjusted R-squared értéke kitakarva. Számolja ki mindkettőt az outputban látható adatokból!'),
+      parts: [{ l: 'SST', f: () => SST }, { l: 'R²', f: () => R }, { l: 'korrigált R²', f: () => A, alts: [() => Aa] }],
+      sol: `Az SST az üres modell hibanégyzet-összege: SST = (n − 1)·(S.D. dependent var)² = ${o.n - 1}·${st(o.sd)}² = <b>${fmt(SST)}</b>. R² = 1 − SSR/SST = 1 − ${st(o.SSR)}/${fmt(SST)} = <b>${fmt(R)}</b> (az SSE = SST − SSR = ${fmt(SST - ssr)} a magyarázott rész). Korrigált R² = 1 − (1 − R²)·(n − 1)/(n − p) = 1 − (1 − ${fmt(R)})·${o.n - 1}/${o.df} = <b>${fmt(A)}</b>. A korrigált R² szelekciós kritérium (bünteti a paraméterszámot), a magyarázó erő az R².` };
+  } },
+  vreset: { title: 'OLS: RESET-teszt', lesson: 'L3', gen() {
+    const o = genOLS(pick(['lakas', 'ceg'])); const R0 = tr(o.R2), R1 = tr(R0 + rnd(0.001, 0.025, 3)); const d2 = o.n - o.p - 2;
+    const v = ((R1 - R0) / 2) / ((1 - R1) / d2), va = ((R1 - o.R2) / 2) / ((1 - R1) / d2), pp = pF(v, 2, d2);
+    return { stem: markNA(olsOut(o).replace('</pre>', `\n\nRESET test for specification (squares and cubes)\n  Null hypothesis: specification is adequate\n  Test statistic: F(2, ${d2}) = NA\n  with p-value = ${pv(pp)}</pre>`)) +
+      q(`A RESET-teszt segédregressziójának R²-e ${f3(R1)}. Számolja ki a RESET-teszt kitakart F-statisztikáját és szabadsági fokpárját, és értelmezze az eredményt 5%-on! (Az R² értékeket 3 tizedesjegy pontossággal használja, kerekítés nélkül!)`),
+      parts: [{ l: 'F', f: () => v, alts: [() => va] }, { l: 'számláló sz.f.', f: () => 2, int: true }, { l: 'nevező sz.f.', f: () => d2, int: true }, { l: 'Függvényforma 5%-on', choice: ['a lineáris forma megfelelő', 'a lineáris forma nem megfelelő'], f: () => (pp < 0.05 ? 1 : 0) }],
+      sol: `H0: a lineáris függvényforma helyes (δ1 = δ2 = 0, q = 2). A segédregresszió az ŷ² és ŷ³ taggal bővebb: p<sub>H1</sub> = ${o.p} + 2 = ${o.p + 2}. F = [(${f3(R1)} − ${f3(R0)})/2] / [(1 − ${f3(R1)})/(${o.n} − ${o.p + 2})] = <b>${fmt(v)}</b> ~ <b>F(2, ${d2})</b>.${altNote(v, va)} p = ${pv(pp)} → ${pp < 0.05 ? '5%-on elvetjük a H0-t: a függvényforma nem megfelelő → az OLS-koefficiensek torzítottak, inkonzisztensek (a teszt a helyes formát nem adja meg).' : '5%-on elfogadjuk a H0-t: a lineáris függvényforma megfelelő.'}` };
+  } },
+  vfe: { title: 'FE: szabadsági fok, fix hatás F, LSDV ANOVA-F', lesson: 'L6', gen() {
+    const o = genFE(); const which = pick(['df', 'fix', 'an']); const R1 = tr(o.rfe), R0 = tr(o.rols);
+    if (which === 'df') return { stem: feOut(o, { df: true }) + q('Számolja ki az FE-modell kitakart szabadsági fokát!'), parts: [{ l: 'DF', f: () => o.df, int: true }],
+      sol: `Az FE N darab egyedi konstanst és k meredekséget becsül: DF = n − (N + k) = ${o.n} − (${o.N} + ${o.k}) = <b>${o.df}</b>.` };
+    if (which === 'fix') { const v = ((R1 - R0) / (o.N - 1)) / ((1 - R1) / o.df), va = o.fixF;
+      return { stem: feOut(o, { fix: true }) + q('Számolja ki a fix hatások (a csoportkonstansok egyezésének) kitakart F-tesztjét és szabadsági fokpárját, és döntsön a pooled OLS és az FE között! (Az R² értékeket 3 tizedesjegy pontossággal használja, kerekítés nélkül!)'),
+        parts: [{ l: 'F', f: () => v, alts: [() => va] }, { l: 'számláló (N − 1)', f: () => o.N - 1, int: true }, { l: 'nevező n − (N + k)', f: () => o.df, int: true }, { l: 'Preferált 5%-on', choice: ['pooled OLS', 'FE'], f: () => (o.pfix < 0.05 ? 1 : 0) }],
+        sol: `H0: α1 = α2 = … = α${o.N} (közös konstans, nincs fix hatás) → q = N − 1 = ${o.N - 1}. H0-modell: pooled OLS (R² = ${f3(R0)}), H1: FE (LSDV R² = ${f3(R1)}). F = [(${f3(R1)} − ${f3(R0)})/${o.N - 1}] / [(1 − ${f3(R1)})/${o.df}] = <b>${fmt(v)}</b> ~ <b>F(${o.N - 1}, ${o.df})</b>.${altNote(v, va)} p = ${pv(o.pfix)} → ${o.pfix < 0.05 ? '5%-on elvetjük: van fix hatás → FE (az OLS-sel szemben).' : '5%-on elfogadjuk: nincs fix hatás → a pooled OLS hatásosabb.'}` }; }
+    const v = (R1 / (o.N - 1 + o.k)) / ((1 - R1) / o.df), va = o.anF;
+    return { stem: feOut(o, { an: true }) + q('Számolja ki az FE-modell kitakart LSDV F-tesztjét (ANOVA) és szabadsági fokpárját! (Az R²-et 3 tizedesjegy pontossággal használja, kerekítés nélkül!)'),
+      parts: [{ l: 'F', f: () => v, alts: [() => va] }, { l: 'számláló (N − 1) + k', f: () => o.N - 1 + o.k, int: true }, { l: 'nevező n − (N + k)', f: () => o.df, int: true }],
+      sol: `H0: minden α egyenlő ÉS minden β = 0 → q = (N − 1) + k = ${o.N - 1} + ${o.k} = ${o.N - 1 + o.k}. F = (${f3(R1)}/${o.N - 1 + o.k}) / ((1 − ${f3(R1)})/${o.df}) = <b>${fmt(v)}</b> ~ <b>F(${o.N - 1 + o.k}, ${o.df})</b>.${altNote(v, va)}` };
+  } },
+  vlogNest: { title: 'Logit: LR-teszt (szűkített vs. bővebb modell)', lesson: 'L7', gen() {
+    const o = genLogitEFt(); const drop = pick([['beszk', 'feszk'], ['beszk'], ['feszk'], ['narbevEFt', 'beszk']]); const qq = drop.length;
+    const LL0 = Number((o.LL - rnd(0.05, 7, 4)).toFixed(4)); const m0 = -2 * LL0, m1 = -2 * o.LL, v = m0 - m1, pp = pChi(v, qq);
+    return { stem: logitOut(o).replace('</pre>', `</pre><p>Szűkített modell (Model 2, ${drop.join(' és ')} nélkül): Log-likelihood = ${st(LL0)}.</p>`) +
+      q(`Számolja ki a Model 2-t a Model 1-gyel szemben tesztelő LR-tesztet, adja meg az eloszlását, és döntsön 5%-on!`),
+      parts: [{ l: 'LR', f: () => v }, { l: 'Chi² sz.f. (q)', f: () => qq, int: true }, { l: 'Preferált 5%-on', choice: ['Model 2 (szűkített)', 'Model 1 (bővebb)'], f: () => (pp < 0.05 ? 1 : 0) }],
+      sol: `H0: β(${drop.join(') = β(')}) = 0 → q = ${qq}. LR = (−2lnL<sub>H0</sub>) − (−2lnL<sub>H1</sub>) = −2·(${st(LL0)}) − (−2·(${st(o.LL)})) = ${fmt(m0)} − ${fmt(m1)} = <b>${fmt(v)}</b> ~ <b>Chi²(${qq})</b>. p = ${pStr(pp)} → ${pp < 0.05 ? '5%-on elvetjük a H0-t: a bővebb Model 1 a jobb.' : '5%-on elfogadjuk a H0-t: a szűkített Model 2 a preferált (takarékosság).'}` };
+  } },
+});
+
+// ---------- próba-ZH / teljes vizsga mód: rögzített seed, hogy az eredményoldal ugyanazt az outputot mutassa ----------
+function seeded(seed, fn) {
+  const orig = Math.random; let x = seed >>> 0 || 1;
+  Math.random = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
+  try { return fn(); } finally { Math.random = orig; }
+}
+const xc = pool => fill => {
+  const seed = fill && fill.seed ? fill.seed : 1 + Math.floor(Math.random() * 4e9);
+  const g = seeded(seed, () => EXAM_CALC[pick(pool)].gen());
+  return { fill: { seed }, stem: g.stem, parts: g.parts, sol: g.sol };
+};
+export const XC_GENS = {
+  xc_ols1: xc(['vpred', 'vt', 'vci']),
+  xc_ols2: xc(['vfext', 'vfgrp', 'vF', 'vwhite', 'vR2', 'vreset']),
+  xc_logit: xc(['vlogP', 'vlogME', 'vlogLR', 'vlogNest']),
 };

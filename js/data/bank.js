@@ -403,12 +403,8 @@ export const MOCK_ITEMS = [
     ['minden magyarázó változója 1%-os szinten parciálisan releváns.', true, 'Igaz: minden változó p-értéke 0,000 (a konstans nem magyarázó változó).'],
     ['szabadsági foka 471.', true, 'Igaz: DF = 479 − 8 = 471.'],
     { ctx: 'szakag5' }),
-  K('Z1.10', 'L1', 'Számolja ki az üzleti eredmény predikcióját egy szakágazatra: NyerVall = {a}, Letszam = {b}, ForgEszk = {c}, HLejKot = {d}, RLejKot = {e}, AnyagRaf = {f}, ECsLeir = {g}! A tényleges üzleti eredmény {y} mrd Ft. Mennyi a reziduum? Alul- vagy felülbecsül a modell?', [], '', { ctx: 'szakag5', gen: 'z1pred' }),
-  K('Z1.11', 'L2', 'A Modell_5 (R² = 0,872) az induló Modell_1 (R² = 0,874; 12 magyarázó változó) szűkített változata, 5 változó elhagyásával. Számolja ki a Modell_5-öt a Modell_1-gyel szemben tesztelő F-tesztet (5 p), és adja meg a szabadsági fokpárt (1 p)!', [
-    { l: 'F', f: () => ((0.874 - 0.872) / 5) / ((1 - 0.874) / (479 - 13)) },
-    { l: 'számláló sz.f.', f: () => 5, int: true },
-    { l: 'nevező sz.f.', f: () => 466, int: true },
-  ], 'H0: az 5 elhagyott változó koefficiense 0 (q = 5); pH1 = 13. F = (0,874 − 0,872)/5 / ((1 − 0,874)/(479 − 13)) = 0,0004/0,000270 = <b>1,479</b> ~ <b>F(5; 466)</b>. (A GRETL a pontos R²-ekből 1,042-t számolt; a vizsgán a megadott, 3 tizedesre vágott értékekkel számolj.)', { ctx: 'szakag5' }),
+  K('Z1.10', 'L1', '', [], '', { gen: 'xc_ols1' }), // vizsgaformátum: teljes GRETL-output, kitöltésenként új (rögzített seed)
+  K('Z1.11', 'L2', '', [], '', { gen: 'xc_ols2' }),
   // ---- ZH2 ----
   C('Z2.1', 'L5', 'Komplex.',
     ['A TSLS nagymintás becslési eljárás.', true, 'Igaz.'],
@@ -458,7 +454,7 @@ export const MOCK_ITEMS = [
     ['A modell 2 működő vállalatot sorolt a csőd kategóriába.', true, 'Igaz: a jobb felső cella (2) a működők, amelyekre csődöt jósolt.'],
     ['A helyes klasszifikációk száma 1865.', true, 'Igaz: 1860 + 5.'],
     { ctx: 'probit' }),
-  K('Z2.13', 'L7', '100 céges logit-modell: y* = −5,73 − 0,63·nyereség + 2,31·adósság. Számolja ki egy nyereség = {a}, adósság = {b} típusú vállalat csődvalószínűségét és működés-valószínűségét (4 p), valamint a nyereség marginális hatását a csődvalószínűségre ebben a pontban (2 p)!', [], '', { ctx: 'ceg100', gen: 'z2logit' }),
+  K('Z2.13', 'L7', '', [], '', { gen: 'xc_logit' }),
 ];
 
 export const MOCKS = [

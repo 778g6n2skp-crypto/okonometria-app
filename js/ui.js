@@ -187,5 +187,5 @@ export function resolveItem(item, MOCK_GENS, fill) {
   if (!item.gen) return item;
   const g = MOCK_GENS[item.gen](fill);
   let stem = item.stem; for (const [k, v] of Object.entries(g.fill)) stem = stem.replace('{' + k + '}', typeof v === 'number' ? fmt(v) : v);
-  return { ...item, stem, parts: g.parts, sol: g.sol, _gen: g };
+  return { ...item, stem: g.stem || stem, parts: g.parts, sol: g.sol, _gen: g };
 }
