@@ -4,7 +4,8 @@ import { OUTPUTS } from './data/outputs.js';
 import { HYP, HYP_FIELDS } from './data/hypotheses.js';
 import { DRILLS, MOCK_GENS } from './drills.js';
 import { store, save, lessonState, recordItem, recordDrill, hypState, rateHyp, hypQuizResult, isDue, resetAll, exportData, importData, storageOk } from './store.js';
-import { h, ItemView, resolveItem, refify } from './ui.js';
+import { h, ItemView, resolveItem, refify, CX_OPTS, cxIndex } from './ui.js';
+import { STATEMENTS } from './data/statements.js';
 import { shuffle, pick, fmt } from './calc.js';
 
 const $main = document.getElementById('main');
@@ -47,7 +48,7 @@ function render() {
   go('#/');
 }
 function setTab(hs) {
-  const t = hs.startsWith('/lecke') ? 'leckek' : hs.startsWith('/hip') ? 'hip' : hs.startsWith('/gyak') || hs.startsWith('/hibak') ? 'gyak' : hs.startsWith('/zh') ? 'zh' : 'home';
+  const t = hs.startsWith('/lecke') ? 'leckek' : hs.startsWith('/hip') ? 'hip' : hs.startsWith('/gyak') || hs.startsWith('/hibak') || hs.startsWith('/allitas') ? 'gyak' : hs.startsWith('/zh') ? 'zh' : 'home';
   document.querySelectorAll('.tab').forEach(a => a.classList.toggle('on', a.dataset.tab === t));
 }
 function bar(title, back) { $title.textContent = title; $back.hidden = !back; $back.onclick = () => go(back); if (!store.active) $timer.hidden = true; }
@@ -261,6 +262,7 @@ route(/^\/gyak$/, () => {
   bar('Gyakorlás', null);
   const cnt = BANK.length, solved = BANK.filter(i => (store.items[i.id] || {}).last === 'ok').length;
   $main.append(h('div', { class: 'list' },
+    h('a', { class: 'li', href: '#/allitas' }, h('span', { class: 'li-t' }, 'Állítás-pörgető (minden elméleti kérdés)'), h('span', { class: 'li-s' }, STATEMENTS.length + ' állítás · igaz/hamis és generált vizsgakérdések, magyarázattal')),
     h('a', { class: 'li', href: '#/gyak/bank' }, h('span', { class: 'li-t' }, 'Feladatbank vizsgaformátumban'), h('span', { class: 'li-s' }, solved + '/' + cnt + ' hibátlanul megoldva · normál és komplex FV, számolás, szöveges')),
     h('a', { class: 'li', href: '#/gyak/gretl' }, h('span', { class: 'li-t' }, 'GRETL-output olvasása'), h('span', { class: 'li-s' }, OUTPUTS.length + ' valódi output, kitakart (NA) értékekkel')),
     h('a', { class: 'li', href: '#/gyak/drill' }, h('span', { class: 'li-t' }, 'Számolási drill'), h('span', { class: 'li-s' }, Object.keys(DRILLS).length + ' feladattípus véletlen számokkal')),
@@ -338,6 +340,133 @@ route(/^\/gyak\/drill\/(\w+)$/, (key) => {
     const v = new ItemView(it, { num: 'Drill', onCheck: r => { n++; const ok = r.ok === true || r.ok === 'near'; if (ok) good++; recordDrill(k, d.lesson, ok, ok ? null : { src: 'drill', label: d.title + ': ' + strip(g.stem).slice(0, 120), user: r.errs.map(e => e.label + ': ' + e.user).join('; '), correct: r.errs.map(e => e.label + ': ' + e.correct).join('; ') }); nb.hidden = false; } });
     const nb = h('button', { class: 'btn primary wide', hidden: true, onclick: () => { next(); window.scrollTo(0, 0); } }, 'Új számokkal');
     host.append(v.el, nb);
+  };
+  next();
+});
+
+// ================= ÁLLÍTÁS-PÖRGETŐ =================
+// A vizsga feleletválasztósai állításokból állnak össze; itt egyenként és vizsgaformátumban is pörgethetők.
+const ST_L = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'];
+const ST_INT = [0, 10 * 6e4, 864e5, 2 * 864e5, 3 * 864e5, 5 * 864e5];
+const stState = id => { store.st = store.st || {}; return store.st[id] || (store.st[id] = { box: 0, due: 0, right: 0, wrong: 0, seen: false }); };
+const stKnown = x => !!(store.st && store.st[x.id] && store.st[x.id].box >= 2);
+const stTF = v => (v ? 'IGAZ' : 'HAMIS');
+function stResult(x, ok, user) {
+  const s = stState(x.id); const now = Date.now(); s.seen = true;
+  if (ok) { s.right++; s.box = Math.min(5, s.box + 1); s.due = now + ST_INT[s.box]; }
+  else {
+    s.wrong++; s.box = 0; s.due = now;
+    store.errors.unshift({ ts: now, id: 'st:' + x.id, lesson: x.l, src: 'állítás', label: x.s, user, correct: stTF(x.v) + ' – ' + x.e, kind: 'hibás' });
+    if (store.errors.length > 400) store.errors.length = 400;
+  }
+  save();
+}
+const stPool = l => STATEMENTS.filter(x => l === 'all' || x.l === l);
+const stLabel = l => (l === 'all' ? 'Mind' : l.slice(1) + '. ' + LNAME[l]);
+const stChips = (cur, base) => h('div', { class: 'chips' }, ...['all', ...ST_L].map(v => h('a', { class: 'chip' + (v === cur ? ' on' : ''), href: base + v }, stLabel(v))));
+const stExplain = (x, mark) => h('div', { class: 'opt is-other' + (mark ? ' ' + mark : ''), style: 'display:block' },
+  h('b', {}, stTF(x.v) + ': '), x.s, h('span', { class: 'why', html: refify(x.e + ' [' + x.r + ']') }));
+
+route(/^\/allitas$/, () => {
+  bar('Állítás-pörgető', '#/gyak');
+  const known = STATEMENTS.filter(stKnown).length;
+  $main.append(h('p', { class: 'lead' }, 'A vizsga elméleti és esettanulmányos feleletválasztósai ilyen állításokból állnak: a normál FV négy, a komplex FV két állításból. Ha minden állításról tudod, igaz-e és miért, minden ilyen kérdést meg tudsz oldani. Minden válasz után megkapod a magyarázatot; amit rontasz, hamarabb visszajön.'),
+    h('p', { class: 'hint' }, 'Biztosan tudott állítások: ' + known + ' / ' + STATEMENTS.length + ' (kétszer egymás után jó válasz).'),
+    h('div', { class: 'list' },
+      h('a', { class: 'li', href: '#/allitas/ih/all' }, h('span', { class: 'li-t' }, 'Igaz vagy hamis?'), h('span', { class: 'li-s' }, 'egyesével, azonnali magyarázattal – ezzel kezdd')),
+      h('a', { class: 'li', href: '#/allitas/fv/nw/all' }, h('span', { class: 'li-t' }, 'Normál FV – a HELYTELEN kell'), h('span', { class: 'li-s' }, '4 állítás, 1 hamis (az elméleti blokk 1–4. kérdése)')),
+      h('a', { class: 'li', href: '#/allitas/fv/nr/all' }, h('span', { class: 'li-t' }, 'Normál FV – a HELYES kell'), h('span', { class: 'li-s' }, '4 állítás, 1 igaz (az esettanulmányok normál FV-i)')),
+      h('a', { class: 'li', href: '#/allitas/fv/cx/all' }, h('span', { class: 'li-t' }, 'Komplex FV'), h('span', { class: 'li-s' }, '2 állítás: mindegyik / csak 1. / csak 2. / egyik sem'))),
+    h('h2', { class: 'sec' }, 'Leckénként'),
+    h('div', { class: 'list' }, ...ST_L.map(l => { const P = stPool(l); const k = P.filter(stKnown).length;
+      return h('a', { class: 'li', href: '#/allitas/ih/' + l }, h('span', { class: 'li-t' }, stLabel(l)), h('span', { class: 'li-s' }, k + ' / ' + P.length + ' biztos')); })));
+});
+
+route(/^\/allitas\/ih\/(\w+)$/, (l) => {
+  if (l !== 'all' && !ST_L.includes(l)) return go('#/allitas');
+  bar('Igaz vagy hamis?', '#/allitas');
+  $main.append(stChips(l, '#/allitas/ih/'));
+  const now = Date.now();
+  const P = shuffle(stPool(l));
+  const rank = x => { const s = store.st && store.st[x.id]; if (!s || !s.seen) return 1; if (s.box === 0) return 0; return s.due <= now ? 2 : 3; };
+  let queue = P.slice().sort((a, b) => rank(a) - rank(b));
+  let n = 0, good = 0;
+  const host = h('div'); $main.append(host);
+  const show = () => {
+    host.innerHTML = '';
+    if (!queue.length) {
+      host.append(h('div', { class: 'empty' }, h('h2', {}, 'Kör vége: ' + good + ' / ' + n + ' jó válasz'), h('p', {}, 'A rontott állítások a következő körben elöl jönnek.'), h('button', { class: 'btn primary', onclick: () => render() }, 'Új kör')));
+      return;
+    }
+    const x = queue[0];
+    host.append(h('p', { class: 'hint center' }, queue.length + ' van hátra' + (n ? ' · ' + good + '/' + n + ' jó' : '')),
+      h('div', { class: 'hyp' }, h('p', { class: 'hyp-m' }, stLabel(x.l)), h('p', { class: 'q' }, x.s)));
+    const answer = (u) => {
+      const ok = u === x.v; n++; if (ok) good++; stResult(x, ok, stTF(u));
+      queue.shift(); if (!ok) queue.splice(Math.min(4, queue.length), 0, x);
+      btns.forEach(b => b.disabled = true);
+      (u ? bT : bF).classList.add(ok ? 'is-key' : 'is-wrong'); if (!ok) (x.v ? bT : bF).classList.add('is-key');
+      host.append(h('p', { class: 'verdict ' + (ok ? 'v-ok' : 'v-no') }, (ok ? 'Helyes. ' : 'Nem jó. ') + 'Az állítás ' + stTF(x.v) + '.'),
+        h('p', { class: 'why', style: 'font-size:.95rem;color:var(--ink)', html: refify(x.e + ' [' + x.r + ']') }),
+        h('button', { class: 'btn primary wide', onclick: () => { show(); window.scrollTo(0, 0); } }, 'Következő'));
+    };
+    const bT = h('button', { class: 'opt', onclick: () => answer(true) }, h('span', { class: 'opt-t' }, 'Igaz'));
+    const bF = h('button', { class: 'opt', onclick: () => answer(false) }, h('span', { class: 'opt-t' }, 'Hamis'));
+    const btns = [bT, bF]; host.append(bT, bF);
+  };
+  show();
+});
+
+// vizsgaformátumú kérdés generálása: ugyanabból a leckéből, ikerállítás (azonos csoport) nélkül
+function stDraw(pool, truth, k, used) {
+  const cand = shuffle(pool.filter(x => x.v === truth && !used.has(x.g))).sort((a, b) => (stKnown(a) ? 1 : 0) - (stKnown(b) ? 1 : 0));
+  const out = [];
+  for (const x of cand) { if (out.length >= k) break; if (!used.has(x.g)) { out.push(x); used.add(x.g); } }
+  return out.length === k ? out : null;
+}
+function stMake(type, l) {
+  for (let t = 0; t < 30; t++) {
+    const ll = l === 'all' ? pick(ST_L) : l; const pool = stPool(ll); const used = new Set();
+    if (type === 'cx') {
+      const v1 = Math.random() < 0.5, a = stDraw(pool, v1, 1, used); if (!a) continue;
+      const v2 = Math.random() < 0.5, b = stDraw(pool, v2, 1, used); if (!b) continue;
+      return { ll, xs: [a[0], b[0]] };
+    }
+    const odd = stDraw(pool, type === 'nr', 1, used), rest = stDraw(pool, type !== 'nr', 3, used);
+    if (odd && rest) return { ll, xs: shuffle([odd[0], ...rest]), key: odd[0] };
+  }
+  return null;
+}
+route(/^\/allitas\/fv\/(nw|nr|cx)\/(\w+)$/, (type, l) => {
+  if (l !== 'all' && !ST_L.includes(l)) return go('#/allitas');
+  const title = { nw: 'Normál FV – HELYTELEN', nr: 'Normál FV – HELYES', cx: 'Komplex FV' }[type];
+  bar(title, '#/allitas');
+  $main.append(stChips(l, '#/allitas/fv/' + type + '/'));
+  const host = h('div'); $main.append(host); let n = 0, good = 0;
+  const next = () => {
+    host.innerHTML = '';
+    const q = stMake(type, l); if (!q) { host.append(h('p', {}, 'Ebből a leckéből nem rakható össze ilyen kérdés.')); return; }
+    const head = type === 'nw' ? 'Válassza ki az egyetlen HELYTELEN állítást!' : type === 'nr' ? 'Válassza ki az egyetlen HELYES állítást!' : 'Válassza ki a helyes választ!';
+    host.append(h('p', { class: 'hint center' }, stLabel(q.ll) + (n ? ' · ' + good + '/' + n + ' jó' : '')), h('p', { class: 'q' }, h('b', {}, head)));
+    let opts, keyIdx;
+    if (type === 'cx') {
+      host.append(h('ol', {}, ...q.xs.map(x => h('li', {}, x.s))));
+      opts = CX_OPTS; keyIdx = cxIndex(q.xs[0].v, q.xs[1].v);
+    } else { opts = q.xs.map((x, i) => 'abcd'[i] + ') ' + x.s); keyIdx = q.xs.indexOf(q.key); }
+    const btns = opts.map((o, i) => h('button', { class: 'opt', onclick: () => {
+      const ok = i === keyIdx; n++; if (ok) good++;
+      btns.forEach(b => b.disabled = true); btns[keyIdx].classList.add('is-key'); if (!ok) btns[i].classList.add('is-wrong');
+      if (type === 'cx') {
+        const u = [i === 0 || i === 1, i === 0 || i === 2];
+        q.xs.forEach((x, j) => stResult(x, u[j] === x.v, stTF(u[j])));
+      } else if (ok) stResult(q.key, true, stTF(q.key.v));
+      else { stResult(q.xs[i], false, stTF(!q.xs[i].v)); stResult(q.key, false, 'nem ismerted fel'); }
+      host.append(h('p', { class: 'verdict ' + (ok ? 'v-ok' : 'v-no') }, ok ? 'Helyes.' : 'Nem jó. A jó válasz: ' + opts[keyIdx].slice(0, 2)),
+        h('p', { class: 'hint' }, 'Mind a(z) ' + q.xs.length + ' állítás, magyarázattal:'),
+        ...q.xs.map(x => stExplain(x, x === q.key ? 'is-key' : '')),
+        h('button', { class: 'btn primary wide', onclick: () => { next(); window.scrollTo(0, 0); } }, 'Következő kérdés'));
+    } }, h('span', { class: 'opt-t' }, o)));
+    btns.forEach(b => host.append(b));
   };
   next();
 });

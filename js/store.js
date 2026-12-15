@@ -9,6 +9,7 @@ const DEF = () => ({
   active: null,       // folyamatban lévő próba-ZH
   examDate: '2026-12-16',
   drills: {},         // kulcs: {tries, right}
+  st: {},             // állítás-pörgető: id: {box, due, right, wrong, seen}
 });
 let S;
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { S = DEF(); }
