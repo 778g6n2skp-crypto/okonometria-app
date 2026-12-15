@@ -462,6 +462,9 @@ export const MOCK_ITEMS = [
 ];
 
 export const MOCKS = [
+  { id: 'VIZSGA', title: 'Teljes vizsga (a kiírt szerkezetben)', minutes: 50, total: 100,
+    items: ['Z1.1', 'Z1.2', 'Z1.3', 'Z1.4', 'Z1.5', 'Z1.6', 'Z1.7', 'Z2.1', 'Z2.2', 'Z2.3', 'Z2.4', 'Z1.8', 'Z1.9', 'Z1.10', 'Z1.11', 'Z2.5', 'Z2.6', 'Z2.7', 'Z2.8', 'Z2.9', 'Z2.10', 'Z2.11', 'Z2.12', 'Z2.13'],
+    sections: [['1. rész: Elmélet – normál FV (a HELYTELEN kell)', 0, 4], ['1. rész: Elmélet – komplex FV', 4, 11], ['2. rész: OLS-esettanulmány', 11, 15], ['3. rész: TSLS-esettanulmány', 15, 18], ['4. rész: FE/RE-esettanulmány', 18, 21], ['5. rész: Logit/probit-esettanulmány', 21, 24]] },
   { id: 'ZH1', title: 'Próba-ZH 1: OLS', minutes: 20, total: 44, items: ['Z1.1', 'Z1.2', 'Z1.3', 'Z1.4', 'Z1.5', 'Z1.6', 'Z1.7', 'Z1.8', 'Z1.9', 'Z1.10', 'Z1.11'],
     sections: [['Elmélet – normál FV (a HELYTELEN kell)', 0, 4], ['Elmélet – komplex FV', 4, 7], ['Esettanulmány', 7, 11]] },
   { id: 'ZH2', title: 'Próba-ZH 2: TSLS, panel, medián, logit/probit', minutes: 25, total: 56, items: ['Z2.1', 'Z2.2', 'Z2.3', 'Z2.4', 'Z2.5', 'Z2.6', 'Z2.7', 'Z2.8', 'Z2.9', 'Z2.10', 'Z2.11', 'Z2.12', 'Z2.13'],
