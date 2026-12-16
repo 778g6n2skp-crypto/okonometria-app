@@ -5,6 +5,8 @@
 import { T, fmtFixed, rnd, pick, shuffle } from './calc.js';
 const fmt = (x, d = 3) => fmtFixed(x, d);
 import { pF, pChi, pT2, pStr, DEC, decIdx } from './drills.js';
+import { MK_CALC, MK_TEXT } from './data/mk_calc.js';
+import { md } from './mdlite.js';
 
 // ---------- GRETL-formázás ----------
 const cm = s => s.replace('.', ',');
@@ -84,12 +86,13 @@ const markNA = html => html.replace(/ NA(?=[ \n])/g, ' ' + box('NA'));
 const q = s => `<p class="q-exam"><b>${s}</b></p>`;
 const altNote = (a, b) => (Math.abs(tr(a) - tr(b)) > 1e-9 ? ` <span class="kieg">a pontos outputértékekkel ${fmt(b)} jön ki – ez is elfogadott</span>` : '');
 
-const CI_OPTS = (x, L, U, u) => [
-  `A(z) ${x} valódi (sokasági) koefficiense 95%-os bizonyossággal ${L} és ${U} közé esik: ha a(z) ${x} 1 egységgel nő, c.p., az eredményváltozó várhatóan legalább ${L}, legfeljebb ${U} ${u}-tal változik.`,
-  `Ha a(z) ${x} 1 egységgel nő, az eredményváltozó biztosan ${L} és ${U} ${u} között változik.`,
-  `A becsült koefficiens 95%-os valószínűséggel esik ${L} és ${U} közé.`,
-  `A megfigyelések 95%-ában az eredményváltozó értéke ${L} és ${U} közé esik.`,
+const CI_OPTS = (x) => [
+  `A(z) ${x} valódi (sokasági) koefficiense 95%-os bizonyossággal az alsó és a felső határ közé esik: ha a(z) ${x} 1 egységgel nő, c.p., az eredményváltozó várható értéke 95%-os bizonyossággal legalább az alsó, legfeljebb a felső határnyi egységgel változik.`,
+  `Ha a(z) ${x} 1 egységgel nő, az eredményváltozó biztosan az alsó és a felső határnyi egység között változik.`,
+  `A becsült koefficiens (β̂) 95%-os valószínűséggel esik az alsó és a felső határ közé.`,
+  `A megfigyelések 95%-ában az eredményváltozó értéke az alsó és a felső határ közé esik.`,
 ];
+const CI_TXT = (x, L, U, u) => `A(z) ${x} valódi (sokasági) koefficiense 95%-os bizonyossággal ${L} és ${U} közé esik: ha a(z) ${x} 1 egységgel nő, ceteris paribus, az eredményváltozó várható értéke 95%-os bizonyossággal legalább ${L}, legfeljebb ${U} ${u}-tal változik.`;
 
 // ---------- logit ----------
 function genLogitEFt() {
@@ -222,10 +225,10 @@ export const EXAM_CALC = {
   vci: { title: 'OLS: 95%-os konfidencia-intervallum + értelmezés', lesson: 'L2', gen() {
     const key = pick(['lakas', 'ceg']), o = genOLS(key); const i = 1 + Math.floor(Math.random() * o.k), r = o.rows[i];
     const L = r.b - 1.96 * r.se, U = r.b + 1.96 * r.se, La = tr(r.b) - 1.96 * tr(r.se), Ua = tr(r.b) + 1.96 * tr(r.se);
-    const opts = CI_OPTS(r.name, fmt(L), fmt(U), o.sc.unit); const order = shuffle([0, 1, 2, 3]);
+    const opts = CI_OPTS(r.name); const ciTxt = CI_TXT(r.name, fmt(L), fmt(U), o.sc.unit); const order = shuffle([0, 1, 2, 3]);
     return { stem: olsOut(o) + q(`Kalkulálja a(z) ${r.name} koefficiensének a 95%-os konfidenciaintervallumát (4 pont), és értelmezze azt 1–2 mondatban (2 pont)! Ismert, hogy a c(0,975) kritikus érték 1,96.`),
       parts: [{ l: 'alsó határ', f: () => L, alts: [() => La] }, { l: 'felső határ', f: () => U, alts: [() => Ua] }, { l: 'Értelmezés', choice: order.map(j => opts[j]), f: () => order.indexOf(0) }],
-      sol: `CI95 = β̂ ± c·se = ${s6(r.b)} ± 1,96·${s6(r.se)} = ${s6(r.b)} ± ${fmt(1.96 * r.se)} → <b>[${fmt(L)} ; ${fmt(U)}]</b>.${Math.abs(tr(L) - tr(La)) > 1e-9 || Math.abs(tr(U) - tr(Ua)) > 1e-9 ? ` <span class="kieg">levágott bemenetekkel (${f3(tr(r.b))} ± 1,96·${f3(tr(r.se))}) [${fmt(La)} ; ${fmt(Ua)}] – ez is elfogadott</span>` : ''} Értelmezés: ${opts[0]} ${L > 0 || U < 0 ? 'A 0 nincs benne, tehát a változó 5%-on szignifikáns.' : 'A 0 benne van, tehát a változó 5%-on nem szignifikáns.'}` };
+      sol: `CI95 = β̂ ± c·se = ${s6(r.b)} ± 1,96·${s6(r.se)} = ${s6(r.b)} ± ${fmt(1.96 * r.se)} → <b>[${fmt(L)} ; ${fmt(U)}]</b>.${Math.abs(tr(L) - tr(La)) > 1e-9 || Math.abs(tr(U) - tr(Ua)) > 1e-9 ? ` <span class="kieg">levágott bemenetekkel (${f3(tr(r.b))} ± 1,96·${f3(tr(r.se))}) [${fmt(La)} ; ${fmt(Ua)}] – ez is elfogadott</span>` : ''} Értelmezés (ezt írod le a 2 pontért): <i>${ciTxt}</i> ${L > 0 || U < 0 ? 'A 0 nincs benne, tehát a változó 5%-on szignifikáns.' : 'A 0 benne van, tehát a változó 5%-on nem szignifikáns.'}` };
   } },
   vwhite: { title: 'OLS: White-teszt a segédregresszióból', lesson: 'L3', gen() {
     const o = genOLS(pick(['lakas', 'ceg'])); const R = tr(rnd(0.004, 0.06, 3)) || 0.011; const df = o.k * 2 + o.k * (o.k - 1) / 2; const W = o.n * R, p = pChi(W, df);
@@ -345,11 +348,16 @@ function seeded(seed, fn) {
 }
 const xc = pool => fill => {
   const seed = fill && fill.seed ? fill.seed : 1 + Math.floor(Math.random() * 4e9);
-  const g = seeded(seed, () => EXAM_CALC[pick(pool)].gen());
-  return { fill: { seed }, stem: g.stem, parts: g.parts, sol: g.sol };
+  const g = seeded(seed, () => { const k = pick(pool); return { ...EXAM_CALC[k].gen(), guide: guideHtml(k) }; });
+  return { fill: { seed }, stem: g.stem, parts: g.parts, sol: g.sol, guide: g.guide };
 };
 export const XC_GENS = {
   xc_ols1: xc(['vpred', 'vt', 'vci']),
   xc_ols2: xc(['vfext', 'vfgrp', 'vF', 'vwhite', 'vR2', 'vreset']),
   xc_logit: xc(['vlogP', 'vlogME', 'vlogLR', 'vlogNest']),
 };
+
+// ---------- részletes levezetés: a mesterkulcs szövege típusonként ----------
+const MK_ALL = Object.fromEntries([...MK_CALC, ...MK_TEXT].map(x => [x.id, x]));
+export const GUIDE = {"vt": ["S3", "S4"], "vF": ["S6"], "vpred": ["S1", "S2"], "vfext": ["S7"], "vfgrp": ["S8"], "vci": ["S5"], "vwhite": ["S10"], "vlogP": ["G1"], "vlogME": ["G2"], "vlogLR": ["G3"], "vsarg": ["T0", "T2"], "vhausIV": ["T0", "T1"], "vbp": ["T0", "T5"], "vhausP": ["T0", "T6"], "vfeF": ["T0", "T4"], "vR2": ["S9"], "vreset": ["S11"], "vfe": ["P1"], "vlogNest": ["G4"]};
+export const guideHtml = k => (GUIDE[k] || []).map(id => `<h4>${MK_ALL[id].title}</h4>` + md(MK_ALL[id].md)).join('');

@@ -5,7 +5,7 @@ const BANK = BANK_ALL.filter(i => !(i.type === 'calc' && !i.ctx));
 import { OUTPUTS } from './data/outputs.js';
 import { HYP, HYP_FIELDS } from './data/hypotheses.js';
 import { DRILLS, MOCK_GENS } from './drills.js';
-import { EXAM_CALC, XC_GENS } from './examcalc.js';
+import { EXAM_CALC, XC_GENS, guideHtml } from './examcalc.js';
 Object.assign(MOCK_GENS, XC_GENS);
 const ALLD = { ...DRILLS, ...EXAM_CALC };
 import { store, save, lessonState, recordItem, recordDrill, hypState, rateHyp, hypQuizResult, isDue, resetAll, exportData, importData, storageOk } from './store.js';
@@ -355,7 +355,7 @@ route(/^\/gyak\/drill\/(\w+)$/, (key) => {
   const next = () => {
     host.innerHTML = '';
     const k = key === 'mix' || key === 'vmix' ? pick(keys) : key; const d = ALLD[k]; const g = d.gen();
-    const it = { id: 'drill', lesson: d.lesson, type: 'calc', pts: 6, stem: g.stem, parts: g.parts, sol: g.sol };
+    const it = { id: 'drill', lesson: d.lesson, type: 'calc', pts: 6, stem: g.stem, parts: g.parts, sol: g.sol, guide: EXAM_CALC[k] ? guideHtml(k) : null };
     host.append(h('p', { class: 'hint center' }, (key === 'mix' || key === 'vmix' ? d.title + ' · ' : '') + (n ? good + ' / ' + n + ' hibátlan ebben a körben' : 'Új feladat')));
     const v = new ItemView(it, { num: EXAM_CALC[k] ? 'Vizsgafeladat' : 'Drill', onCheck: r => { n++; const ok = r.ok === true || r.ok === 'near'; if (ok) good++; recordDrill(k, d.lesson, ok, ok ? null : { src: 'drill', label: d.title + ': ' + strip((g.stem.match(/<p class="q-exam">([\s\S]*?)<\/p>/) || [0, g.stem])[1]).slice(0, 180), user: r.errs.map(e => e.label + ': ' + e.user).join('; '), correct: r.errs.map(e => e.label + ': ' + e.correct).join('; ') }); nb.hidden = false; } });
     const nb = h('button', { class: 'btn primary wide', hidden: true, onclick: () => { next(); window.scrollTo(0, 0); } }, 'Új számokkal');

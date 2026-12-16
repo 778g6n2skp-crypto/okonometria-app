@@ -194,3 +194,8 @@ pre.gretl mark { background: var(--mark); font-weight: 700; padding: 0 2px; }
 .num-wrap { display: flex; gap: .3rem; }
 .pm { flex: none; width: 2.6rem; min-height: 44px; border: 1px solid #A9B4AD; border-radius: var(--r); background: #F3F5F2; font: 600 1.1rem var(--mono); cursor: pointer; }
 .part { grid-template-columns: 1fr minmax(9.5rem, 11rem); }
+details.guide { margin-top: .8rem; border: 1px solid var(--line, #ddd); border-radius: 10px; padding: .5rem .75rem; background: var(--card, #fff); }
+details.guide summary { font-weight: 600; cursor: pointer; }
+.guide-b h4 { margin: .9rem 0 .3rem; }
+.guide-b blockquote { margin: .4rem 0; padding: .4rem .7rem; border-left: 3px solid var(--accent, #888); background: rgba(0,0,0,.03); }
+.guide-b .tbl { overflow-x: auto; }

@@ -148,6 +148,7 @@ export class ItemView {
       const score = Math.round(it.pts * frac * 10) / 10;
       const ok = good === n ? true : good + near === n ? 'near' : false;
       fb.append(verdict(ok === true, null, ok === 'near'), h('div', { class: 'sol', html: '<b>Megoldás:</b> ' + refify(it.sol) }));
+      if (it.guide) fb.append(h('details', { class: 'guide' }, h('summary', {}, 'Részletes levezetés: mit miért csinálunk (Mesterkulcs)'), h('div', { class: 'guide-b', html: it.guide })));
       res = { score, max: it.pts, ok, errs };
     } else if (it.type === 'text') {
       const box = h('div', { class: 'model' }, h('p', { class: 'model-h' }, 'Mintaválasz'), h('p', { html: refify(it.model) }));
@@ -187,5 +188,5 @@ export function resolveItem(item, MOCK_GENS, fill) {
   if (!item.gen) return item;
   const g = MOCK_GENS[item.gen](fill);
   let stem = item.stem; for (const [k, v] of Object.entries(g.fill)) stem = stem.replace('{' + k + '}', typeof v === 'number' ? fmt(v) : v);
-  return { ...item, stem: g.stem || stem, parts: g.parts, sol: g.sol, _gen: g };
+  return { ...item, stem: g.stem || stem, parts: g.parts, sol: g.sol, guide: g.guide, _gen: g };
 }
