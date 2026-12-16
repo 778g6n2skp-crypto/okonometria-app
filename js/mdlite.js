@@ -5,7 +5,9 @@ export function md(src) {
   const L = src.trim().split('\n'); const out = []; let i = 0;
   while (i < L.length) {
     const l = L[i];
-    if (l.startsWith('```')) { const b = []; i++; while (i < L.length && !L[i].startsWith('```')) b.push(L[i++]); i++; out.push('<pre class="gretl">' + escH(b.join('\n')) + '</pre>'); continue; }
+    if (l.startsWith('```')) { const lang = l.slice(3).trim(); const b = []; i++; while (i < L.length && !L[i].startsWith('```')) b.push(L[i++]); i++;
+      if (lang === 'latex') { const tex = b.join(' '); let html = null; try { if (typeof window !== 'undefined' && window.katex) html = window.katex.renderToString(tex, { displayMode: true, throwOnError: false }); } catch (e) {} out.push(html ? '<div class="mk-math">' + html + '</div>' : '<pre class="mk-tex">' + escH(tex) + '</pre>'); continue; }
+      out.push('<pre class="gretl">' + escH(b.join('\n')) + '</pre>'); continue; }
     if (/^#{2,4} /.test(l)) { out.push('<h4>' + inline(l.replace(/^#+ /, '')) + '</h4>'); i++; continue; }
     if (l.startsWith('|')) { const rows = []; while (i < L.length && L[i].startsWith('|')) rows.push(L[i++]); const cells = r => r.replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
       const body = rows.filter((r, j) => j !== 1).map((r, j) => '<tr>' + cells(r).map(c => j ? `<td>${c}</td>` : `<th>${c}</th>`).join('') + '</tr>');

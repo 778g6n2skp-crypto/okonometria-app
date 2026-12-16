@@ -5,7 +5,7 @@
 import { T, fmtFixed, rnd, pick, shuffle } from './calc.js';
 const fmt = (x, d = 3) => fmtFixed(x, d);
 import { pF, pChi, pT2, pStr, DEC, decIdx } from './drills.js';
-import { MK_CALC, MK_TEXT } from './data/mk_calc.js';
+import { MK_CARDS } from './data/mk_cards.js';
 import { md } from './mdlite.js';
 
 // ---------- GRETL-formázás ----------
@@ -358,6 +358,6 @@ export const XC_GENS = {
 };
 
 // ---------- részletes levezetés: a mesterkulcs szövege típusonként ----------
-const MK_ALL = Object.fromEntries([...MK_CALC, ...MK_TEXT].map(x => [x.id, x]));
+const MK_ALL = Object.fromEntries(MK_CARDS.map(x => [x.id, x]));
 export const GUIDE = {"vt": ["S3", "S4"], "vF": ["S6"], "vpred": ["S1", "S2"], "vfext": ["S7"], "vfgrp": ["S8"], "vci": ["S5"], "vwhite": ["S10"], "vlogP": ["G1"], "vlogME": ["G2"], "vlogLR": ["G3"], "vsarg": ["T0", "T2"], "vhausIV": ["T0", "T1"], "vbp": ["T0", "T5"], "vhausP": ["T0", "T6"], "vfeF": ["T0", "T4"], "vR2": ["S9"], "vreset": ["S11"], "vfe": ["P1"], "vlogNest": ["G4"]};
-export const guideHtml = k => (GUIDE[k] || []).map(id => `<h4>${MK_ALL[id].title}</h4>` + md(MK_ALL[id].md)).join('');
+export const guideHtml = k => [...(GUIDE[k] || []), ...(/^v(sarg|hausIV|bp|hausP|feF)$/.test(k) ? [] : ['S0'])].map(id => `<h3 class="mk-h">${MK_ALL[id].title}</h3>` + md(MK_ALL[id].md)).join('');

@@ -199,3 +199,6 @@ details.guide summary { font-weight: 600; cursor: pointer; }
 .guide-b h4 { margin: .9rem 0 .3rem; }
 .guide-b blockquote { margin: .4rem 0; padding: .4rem .7rem; border-left: 3px solid var(--accent, #888); background: rgba(0,0,0,.03); }
 .guide-b .tbl { overflow-x: auto; }
+.guide-b .mk-h { margin: 1.2rem 0 .4rem; font-size: 1.05rem; border-bottom: 1px solid var(--line, #ddd); padding-bottom: .2rem; }
+.guide-b .mk-math { overflow-x: auto; margin: .4rem 0; padding: .3rem 0; }
+.guide-b .mk-tex { white-space: pre-wrap; font-size: .85rem; }
