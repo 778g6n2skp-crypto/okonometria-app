@@ -325,35 +325,53 @@ n = 642, 3 magyarázó változó
 ```
 > **Kérdés:** Számolja ki a modell R²-ét és korrigált R²-ét az output adataiból!
 
-#### A szóródás felbontása
-- **SST** (teljes): az üres modell hibája (mindenkire az átlagot mondja).
-- **SSE** (magyarázott): ennyit magyaráz a modell.
-- **SSR** (hiba, Sum squared resid): ennyit nem.
+#### Mit jelent a három négyzetösszeg?
+| Jel | Az outputban | Mit mér | Hogyan számolják |
+|---|---|---|---|
+| SST | nincs kiírva! | a teljes szóródást: mennyire szóródik y az átlaga körül (ez az üres modell hibája) | Σ (y − ȳ)² |
+| SSE | nincs kiírva | a modell által magyarázott részt | Σ (ŷ − ȳ)² |
+| SSR | Sum squared resid | a meg nem magyarázott részt (a modell hibáját) | Σ (y − ŷ)² |
 
+A három között: **SST = SSE + SSR** (teljes = magyarázott + meg nem magyarázott).
+
+#### A két képlet, amit használsz
+R² = a magyarázott rész aránya:
 ```latex
-SST = \sum (y_i - \bar{y})^2 \qquad SSE = \sum (\hat{y}_i - \bar{y})^2 \qquad SSR = \sum (y_i - \hat{y}_i)^2
+R^2 = 1 - \frac{SSR}{SST}
 ```
+Korrigált R² = ugyanez, de büntetve a paraméterek számát (n − p a nevezőben):
 ```latex
-SST = SSE + SSR \qquad R^2 = \frac{SSE}{SST} = 1 - \frac{SSR}{SST} \qquad \bar{R}^2 = 1 - \frac{SSR/(n-p)}{SST/(n-1)}
+\bar{R}^2 = 1 - (1 - R^2)\cdot\frac{n-1}{n-p}
 ```
 
-#### Levezetés
-**1. lépés – SST a szórásból** (ez nincs kiírva!):
+#### Levezetés lépésről lépésre
+**1. lépés – kiolvasás.** n = 642; k = 3, tehát p = k + 1 = 4; S.D. dependent var = 23,90132; SSR = 83417,76.
+
+**2. lépés – SST kiszámolása.** Az SST nincs kiírva, de az y szórása igen. A szórás négyzete (a variancia) = SST / (n − 1), ezért visszafelé: SST = (n − 1) × szórás².
+- szórás² = 23,90132 × 23,90132 = 571,2731
+- SST = 641 × 571,2731 = **366 186,055**
 ```latex
-SST = (n-1)\cdot s_y^2 = 641 \cdot 23{,}90132^2 = 366186{,}055
+SST = (n-1)\cdot s_y^2
 ```
-**2. lépés – R²:**
-```latex
-R^2 = 1 - \frac{83417{,}76}{366186{,}055} = 1 - 0{,}227801 = 0{,}772
-```
-**3. lépés – korrigált R²:**
-```latex
-\bar{R}^2 = 1 - (1-0{,}772198)\cdot\frac{641}{638} = 0{,}771
-```
-(SSE = SST − SSR = 282768,295.)
+
+**3. lépés – R².** Először azt nézd meg, mekkora rész maradt magyarázatlanul, aztán ezt vond ki 1-ből.
+- SSR / SST = 83 417,76 / 366 186,055 = 0,227801 (ennyi maradt meg nem magyarázva)
+- R² = 1 − 0,227801 = 0,772199 → **0,772**
+
+**4. lépés – korrigált R².** Három kis lépés:
+- (n − 1) / (n − p) = 641 / 638 = 1,004702
+- (1 − R²) × 1,004702 = 0,227801 × 1,004702 = 0,228872
+- korrigált R² = 1 − 0,228872 = 0,771128 → **0,771**
+
+(Mellékesen: SSE = SST − SSR = 366 186,055 − 83 417,76 = 282 768,295.)
 
 #### Válasz
 **R² = 0,772; korrigált R² = 0,771.** Értelmezés: a modell a kínálati ár szóródásának 77,2%-át magyarázza (**magyarázó erő**). A korrigált R² **nem** magyarázó erő, hanem szelekciós kritérium (próba-ZH csapda!).
+
+#### Tipikus hibák
+- Az SST-t a Sum squared resid-del összekeverni (az az SSR!).
+- A szórást nem emelni négyzetre.
+- A korrigált R²-nél n − p helyett n − k-val osztani (a konstans is paraméter).
 
 === S10: OLS – White-teszt
 #### A vizsgafeladat
@@ -800,3 +818,423 @@ A Chi²(2) 5%-os kritikus értéke 5,99; a 0,600 ennél jóval kisebb → elfoga
 
 #### Válasz
 **LR = 0,600 ~ Chi²(2) → a szűkebb Model 2 a preferált.** Ez egyezik azzal, hogy a két változó egyenként sem szignifikáns (p = 0,62 és 0,48). Az LR mindig pozitív, mert a szűkebb modell −2lnL-je nagyobb.
+
+=== A1: Döntés és hipotézisek: hogyan működik minden teszt
+### 1.3 Minden teszt ugyanabból az öt lépésből áll
+
+| Lépés | Mit jelent |
+| --- | --- |
+| 1. Hipotézisek | H0: megkötés (pl. β = 0). H1: a H0 tagadása; több megkötésnél: **legalább egy** nem igaz |
+| 2. Tesztstatisztika | a mintából számolt szám (t, F, Chi², z) |
+| 3. Eloszlás | a statisztika eloszlása, **ha a H0 igaz** |
+| 4. p-érték | annak valószínűsége, hogy H0 mellett a statisztika a kalkuláltnál extrémebb értéket vesz fel (NEM a H0 valószínűsége!) |
+| 5. Döntés | p < α → a H0-t elvetjük; p ≥ α → elfogadjuk. Standard szintek: 1%, 5%, 10% |
+
+**Miért vetjük el kis p-nél?** Ha a H0 igaz volna, a mintánk nagyon valószínűtlen lenne, ezért inkább a H0-t nem hisszük el. Hasonlat: a bíróságon a H0 az „ártatlan”, és csak erős bizonyíték (kis p) mellett ítélünk el.
+
+| p-érték | Döntés (ezt a mondatot írod) | Csillag |
+| --- | --- | --- |
+| p < 0,01 | minden standard szinten elvetjük | \*\*\* |
+| 0,01 ≤ p < 0,05 | 5%-on és 10%-on elvetjük, 1%-on elfogadjuk | \*\* |
+| 0,05 ≤ p < 0,10 | csak 10%-on vetjük el | \* |
+| p ≥ 0,10 | minden standard szinten elfogadjuk | nincs |
+
+Gyors fejszámolás: a p-t alakítsd százalékra, és nézd meg, hány határ (10%, 5%, 1%) alá esik. Kritikus értékek nagy DF-nél: 1,65 (10%), 1,96 (5%), 2,58 (1%). Nagy mintán a szigorúbb (alacsonyabb) szint ajánlott.
+
+### 1.4 A H0 logikája – a kulcs az összes teszthez
+
+**A H0 mindig az egyszerűbb, a szűkebb vagy a „minden rendben” állapot. Ha elvetjük, a H1 oldalát választjuk.**
+
+| Teszt | Mit vizsgál | H0 → ezt választod elfogadáskor | Elvetéskor | Eloszlás |
+| --- | --- | --- | --- | --- |
+| t-teszt | releváns-e egy változó (OLS) | β = 0, irreleváns | releváns | t(n − p) |
+| z-teszt | ugyanez logitban, RE-ben | β = 0 | releváns | N(0,1) |
+| F-teszt | szűkebb vs. bővebb modell | szűkebb modell | bővebb | F(q, n − pH1) |
+| ANOVA-F | van-e magyarázó erő | üres modell | legalább egy x releváns | F(k, n − p) |
+| LR | ugyanez logitban | szűkebb/üres modell | bővebb | Chi²(q) |
+| RESET | jó-e a lineáris forma | a forma jó | nem jó | F(2, n − p − 2) |
+| White | állandó-e a hibatag szóródása | homoszkedaszticitás | heteroszked. | Chi²(segéd x-ek) |
+| Doornik–Hansen | normális-e a hibatag | normális | nem normális | Chi²(2) |
+| Hausman (IV) | endogén-e a regresszor | OLS (mindkettő konzisztens) | TSLS | Chi²(J) |
+| Sargan | exogének-e az instrumentumok | exogének, TSLS konzisztens | érvénytelen instrumentum | Chi²(l − k) |
+| F fix hatásokra | van-e fix hatás (FE) | pooled OLS | FE | F(N − 1, n − (N + k)) |
+| Breusch–Pagan | van-e fix hatás (RE) | pooled OLS | RE vagy FE | Chi²(1) |
+| Hausman (panel) | korrelál-e a fix hatás az x-szel | RE | FE | Chi²(J) |
+
+=== A2: Jelölések és a becslés tulajdonságai
+### 1.1 Jelölések
+
+| Jel | Jelentés |
+| --- | --- |
+| y, x | eredményváltozó (amit magyarázunk); magyarázó változó = regresszor |
+| β, β̂ | a valódi (sokasági) paraméter; a mintából becsült paraméter |
+| ε, e | hibatag (elméleti, nem figyelhető meg); reziduum e = y − ŷ (kiszámolható) |
+| n, k, p | megfigyelések száma; magyarázó változók száma; paraméterek száma p = k + 1 (a konstans is!) |
+| q | a H0 megkötéseinek száma = az egyenlőségjelek száma a H0-ban |
+| N | panelnél az egységek (pl. országok) száma |
+| üres modell | csak konstans: mindenkire az átlagot jósolja, R² = 0 |
+| szaturált modell | annyi paraméter, ahány megfigyelés: hiba nélkül illeszkedik, mintán kívül használhatatlan |
+| 1,02e-089 | 1,02·10⁻⁸⁹ ≈ 0; a 3,02803e-06 = 0,00000302803 |
+
+A szabadsági fok, ami szinte minden számolásban kell:
+
+```latex
+DF = n - p = n - (k+1)
+```
+
+### 1.2 A becslés három tulajdonsága
+
+A β̂ valószínűségi változó: mintáról mintára más értéket vesz fel. A szórása a **standard hiba**.
+
+| Tulajdonság | Jelentés | Egyszerűen |
+| --- | --- | --- |
+| torzítatlan | E(β̂) = β | átlagosan eltalálja a valódi értéket |
+| hatásos | a legkisebb variancia | a legpontosabb |
+| konzisztens | n → ∞ esetén β̂ → β | nagy mintán a valódihoz tart (nagymintás tulajdonság) |
+
+**A kurzus fő dilemmája:** egy konzisztens, de pontatlanabb módszer (TSLS, FE) vagy egy pontosabb, de csak bizonyos feltétel mellett konzisztens módszer (OLS, RE). Ezt döntik el a Hausman-tesztek.
+
+=== A3: Az OLS 7 feltétele – mi történik, ha sérül
+### 1.5 Az OLS 7 feltétele – mi történik, ha sérül
+
+Ha mind a 7 teljesül, az OLS a leghatásosabb torzítatlan becslés. A kurzus többi része arról szól, mi van, ha valamelyik sérül.
+
+| Feltétel | Ha sérül | Szint | Teszt | Kezelés |
+| --- | --- | --- | --- | --- |
+| 1. linearitás a paraméterekben | koefficiensek torzítottak, inkonzisztensek | A | RESET | más függvényforma |
+| 2. nincs egzakt kollinearitás | nem becsülhető | D | – (a GRETL kihagy egy változót) | változó elhagyása |
+| 3. homoszkedaszticitás | koefficiensek jók; nem hatásos; SE torzított → rossz t, F, p | B | White | robusztus SE, GLS, specifikáció |
+| 4. nincs auto- és keresztkorreláció | mint a 3. | B | – | GLS (panelnél RE) |
+| 5. normális hibatag | kis mintán a p-értékek megbízhatatlanok; nagy mintán rendben | C | Doornik–Hansen | nagy minta |
+| 6. exogenitás: Cov(x, ε) = 0 | MINDEN koefficiens torzított, inkonzisztens | A | Hausman, Sargan | TSLS |
+| 7. nincs nem megfigyelt fix hatás | ha korrelál az x-szel: A; ha nem: B | A/B | F, BP, Hausman | FE / RE |
+| (+) outlierek | az OLS-t magukhoz húzzák | – | – | medián (LAD) |
+| (+) 0/1 eredményváltozó | az OLS nem alkalmas | – | – | logit / probit |
+
+**Szintek:** A = a koefficiensek rosszak; B = a koefficiensek jók, a pontosság és a tesztek nem; C = csak kis mintán bizonytalanok a tesztek; D = nem is becsülhető.
+
+**Hogyan használd a vizsgán:** „Heteroszkedaszticitás esetén a koefficiensek torzítottak.” → 3. feltétel → B szint → a koefficiensek jók → **hamis**.
+
+=== B1: OLS, R², modellszelekció
+### 2.1 A modell és az OLS-becslés
+
+A sokasági (elméleti) modell és a becsült modell:
+
+```latex
+y = \beta_0 + \beta_1 x_1 + \dots + \beta_k x_k + \varepsilon \qquad \hat{y} = \hat{\beta}_0 + \hat{\beta}_1 x_1 + \dots + \hat{\beta}_k x_k
+```
+
+Az OLS azokat a β̂-kat választja, amelyek minimalizálják a hibanégyzet-összeget. Adott mintán ennél kisebb SSR-t semmilyen más paramétervektor nem ad.
+
+```latex
+\min \; SSR = \sum_{i=1}^{n} (y_i - \hat{y}_i)^2 = \sum e_i^2
+```
+
+| Mit értelmezel | A vizsgán elfogadott mondat |
+| --- | --- |
+| β̂j (koefficiens) | ha xj 1 egységgel nő, ceteris paribus, az y várhatóan β̂j egységgel változik (marginális hatás, OLS-ben állandó) |
+| konstans | az y várható értéke, ha minden x = 0 |
+| reziduum | e = y − ŷ; e > 0 → alulbecsül, e < 0 → felülbecsül |
+
+### 2.2 Illeszkedés: R² és korrigált R²
+
+```latex
+SST = SSE + SSR \qquad R^2 = \frac{SSE}{SST} = 1 - \frac{SSR}{SST}
+```
+
+|  | R² | Korrigált R² |
+| --- | --- | --- |
+| Mit mér? | magyarázó erő: az y szóródásának ennyi %-át magyarázza a modell; az üres modelltől ennyit mozdultunk a perfekt felé | szelekciós kritérium (bünteti a paraméterek számát) |
+| Bővítéskor | nő, de biztosan nem csökken | csökkenhet |
+| Modellszelekcióra | NEM alkalmas | alkalmas (max) |
+| Konstans nélkül | negatív vagy 1 fölötti is lehet |  |
+
+```latex
+\bar{R}^2 = 1 - \frac{SSR/(n-p)}{SST/(n-1)}
+```
+
+### 2.3 Modellszelekció
+
+**t-teszt (egy változó):**
+
+```latex
+t_j = \frac{\hat{\beta}_j}{se(\hat{\beta}_j)} \sim t(n-p) \qquad H_0: \beta_j = 0
+```
+
+**95%-os konfidencia-intervallum:** a valódi β 95%-os bizonyossággal ebbe esik; ha a 0 nincs benne, 5%-on szignifikáns.
+
+```latex
+CI_{95\%} = \hat{\beta}_j \pm c_{0,975} \cdot se(\hat{\beta}_j) \qquad c_{0,975} \approx 1{,}96
+```
+
+**F-teszt (egymásba ágyazott modellek):** H0 = a szűkebb modell, H1 = a bővebb. q = a H0 egyenlőségjeleinek száma. Elvetés → a bővebb modell.
+
+```latex
+F = \frac{(R^2_{H1} - R^2_{H0})/q}{(1-R^2_{H1})/(n-p_{H1})} \sim F(q,\ n-p_{H1})
+```
+
+**ANOVA-F (függetlenségvizsgálat):** H0: minden meredekség 0 (az üres modell). Elvetés → legalább egy változó releváns (nem mind!).
+
+```latex
+F_{ANOVA} = \frac{R^2/k}{(1-R^2)/(n-p)} \sim F(k,\ n-p)
+```
+
+**Heurisztikus kritériumok:** korrigált R² → max; Akaike (AIC), Hannan–Quinn (HQ), Schwarz (SC) → min. Nem egymásba ágyazott modellekre is jók, eloszlásfeltevés nem kell hozzájuk, de az **eredményváltozónak azonosnak kell lennie**.
+
+**Takarékosság:** a lehető legjobb illeszkedés a lehető legkevesebb paraméterrel. A végső modellben nem maradhat 10% feletti p-értékű változó; elsőként a legnagyobb p-jűt hagyjuk el.
+
+=== B2: Diagnosztika: RESET, Doornik–Hansen, White, robusztus SE
+### 2.4 Diagnosztika – tesztkártyák
+
+**RESET-teszt**
+
+|  |  |
+| --- | --- |
+| Mit vizsgál? | jó-e a lineáris függvényforma |
+| Hogyan? | a modellt ŷ²-tel és ŷ³-nal bővítjük; ha ezek szignifikánsak, nemlineáris rész maradt ki |
+| H0 / H1 | a forma megfelelő / nem megfelelő |
+| Eloszlás | F(2, n − p − 2) |
+| Ha elvetjük | a koefficiensek torzítottak, inkonzisztensek; a teszt nem mondja meg, mi a jó forma |
+
+**Doornik–Hansen-teszt** (ugyanez a H0-ja a Jarque–Bera-, Shapiro–Wilk- és Lilliefors-tesztnek)
+
+|  |  |
+| --- | --- |
+| Mit vizsgál? | normális-e a hibatag |
+| Miért kell? | normális hibatag mellett követi a t-teszt a t-, az F-teszt az F-eloszlást |
+| H0 / H1 | normális / nem normális |
+| Eloszlás | Chi²(2) |
+| Ha elvetjük | kis mintán megbízhatatlanok a p-értékek; nagy mintán (aszimptotikusan) rendben vannak |
+
+**White-teszt**
+
+|  |  |
+| --- | --- |
+| Mit vizsgál? | állandó-e a hibatag szóródása (homoszkedaszticitás) |
+| Hogyan? | segédregresszió: e² ← x-ek, négyzeteik, keresztszorzataik |
+| H0 / H1 | homoszkedaszticitás / heteroszkedaszticitás |
+| Eloszlás | Chi²(a segédregresszió x-einek száma) |
+| Ha elvetjük | koefficiensek jók, de nem hatásos és a SE torzított → rossz t, F, p |
+
+```latex
+White = n \cdot R^2_{\text{segéd}} \sim \chi^2(DF), \qquad DF = k + k + \frac{k(k-1)}{2}
+```
+
+**Heteroszkedaszticitás kezelése:** specifikáció javítása, GLS, vagy heteroszkedaszticitás-robusztus standard hiba. Robusztus SE-nél a **koefficiensek és az R² nem változnak**, csak a SE, t, p és az F. Homoszkedasztikus modellnél a sima SE a jobb; a robusztus SE és a GLS nagymintás eljárás. A mintaméret növelése nem segít.
+
+=== B3: A GRETL-output olvasása
+```
+Model 1: OLS, using observations 1-642
+Dependent variable: KinArMFt
+
+             coefficient   std. error   t-ratio    p-value
+  const      -3,78474      1,07476      -3,521     0,0005     ***
+  Terulet     0,402617     0,0169658    23,73      1,02e-089  ***
+  Szoba       1,04913      0,637116      1,647     0,1001
+  Felszoba    0,274840     0,865595      0,3175    0,7510
+
+Mean dependent var   34,51620   S.D. dependent var   23,90132
+Sum squared resid    83417,76   S.E. of regression   11,43455
+R-squared            0,772198   Adjusted R-squared   0,771127
+F(3, 638)            720,8919   P-value(F)           2,0e-204
+Log-likelihood      -2473,275   Akaike criterion     4954,549
+Schwarz criterion    4972,408   Hannan-Quinn         4961,480
+```
+
+| Sor / oszlop | Mit jelent | Mire kell |
+| --- | --- | --- |
+| observations 1-642 | n = 642 | DF, F, White |
+| Dependent variable | az y, mértékegysége (millió Ft) | predikció mértékegysége |
+| coefficient | β̂ | predikció, értelmezés |
+| std. error | se(β̂), a becslés bizonytalansága | t, konfidencia-intervallum |
+| t-ratio | β̂ / se | relevancia |
+| p-value, csillagok | H0: β = 0 p-értéke | döntés (1.3) |
+| Mean dependent var | ȳ |  |
+| S.D. dependent var | az y szórása | SST = (n − 1)·S.D.² |
+| Sum squared resid | SSR | R², korrigált R² |
+| S.E. of regression | √(SSR/(n − p)) |  |
+| R-squared / Adjusted | magyarázó erő / szelekciós kritérium |  |
+| F(3, 638), P-value(F) | ANOVA: F(k, n − p) | k = 3, n − p = 638 |
+| Log-likelihood, AIC, SC, HQ | információs kritériumok (min) | modellválasztás |
+
+**Amit ebből a vizsgán azonnal ki kell olvasnod:**
+
+- Releváns változó: a Terület (\*\*\*, minden szinten). A Szoba (p = 0,1001) és a Félszoba (p = 0,751) egyik standard szinten sem.
+- Értelmezés: ha az alapterület 1 m²-rel nő, ceteris paribus, a kínálati ár várhatóan 0,402617 millió Ft-tal (kb. 403 ezer Ft-tal) nő.
+- Ez **nem végső modell**, mert van benne 10% feletti p-értékű változó; elsőként a Félszobát hagynánk el (legnagyobb p).
+- ANOVA: P-value(F) ≈ 0 → a modellnek van magyarázó ereje.
+- **Próba-ZH csapda:** „A modell magyarázó ereje 77,1127%” → hamis, mert az a korrigált R²; a magyarázó erő 77,2198%.
+
+=== M1: Medián és kvantilis regresszió
+**A probléma:** az OLS a hibák négyzetét minimálja, ezért egy kiugró (outlier) pont hatalmas négyzetes hibát ad, és magához húzza az egyenest.
+
+**A megoldás – LAD (medián regresszió):** az abszolút eltérések összegét minimálja; ez is lineáris regresszió, csak a célfüggvénye más.
+
+```latex
+\text{OLS: } \min \sum (y_i - \hat{y}_i)^2 \qquad \text{LAD: } \min \sum \lvert y_i - \hat{y}_i \rvert
+```
+
+|  | OLS | Medián (LAD) |
+| --- | --- | --- |
+| Célfüggvény | eltérésnégyzet-összeg minimuma | abszolút eltérések összegének minimuma |
+| Mire épül | a számtani átlag eltérésnégyzet-minimum tulajdonságára | a medián abszolút eltérés-minimum tulajdonságára |
+| Mit becsül | y feltételes **várható értékét** | y feltételes **mediánját** |
+| Koefficiens | ha x 1 egységgel nő, c.p., y várható értéke β-val változik | ha x 1 egységgel nő, c.p., y **mediánja** β-val változik |
+| Outlierek | érzékeny | **robusztus** |
+
+**Kvantilis regresszió:** bármely kvantilist becsülheti (0,1 = alsó decilis, 0,9 = felső decilis). A medián a 0,5-ös kvantilis, ezért a kvantilis regresszió a **centrális tendencia** becslésére is alkalmas, és az eloszlás széleire is (pl. szegénység, a legtöbbet költők). A koefficiens: ha c.p. x egy egységgel nő, az y adott kvantilise a koefficiensnek megfelelően változik.
+
+**Próba-ZH csapda:** „A kvantilis regresszió nem alkalmas az Y – X feltétele melletti – centrális tendenciájának becslésére.” → **hamis** (ez volt a helytelen állítás).
+
+=== I0: Endogenitás és TSLS – elmélet
+**A probléma (endogenitás):** egy regresszor korrelál a hibataggal. Ilyenkor az OLS **minden** koefficiense torzított és inkonzisztens, nem csak az endogén változóé.
+
+```latex
+\text{exogenitás: } Cov(x, \varepsilon) = 0 \qquad \text{endogenitás: } Cov(x, \varepsilon) \neq 0
+```
+
+| Ok | Példa |
+| --- | --- |
+| mérési hiba | képzettség helyett az iskolai évek száma |
+| kihagyott releváns változó, amely korrelál a bennmaradt x-szel | a kihagyott változó a hibatagba kerül |
+| fordított kauzalitás | GDP ↔ intézmények; GDP-növekedés ↔ infláció |
+
+**A megoldás: instrumentum (z).** Két feltétel kell, együtt teszik érvényessé:
+
+```latex
+\text{relevancia: } Cov(x, z) \neq 0 \qquad \text{exogenitás (kizárás): } Cov(z, \varepsilon) = 0
+```
+
+Az exogén regresszorok önmaguk instrumentumai. Az instrumentumok száma nem lehet kisebb a regresszorokénál: l ≥ k.
+
+**A TSLS két lépése:**
+
+1. Minden endogén regresszort OLS-sel magyarázunk az **összes** instrumentummal (az exogén x-ekkel is):
+
+```latex
+x = \gamma_0 + \gamma_1 z_1 + \dots + \gamma_l z_l + u \;\Rightarrow\; \hat{x}
+```
+
+2. Az eredeti modellt becsüljük OLS-sel, az endogén x helyén az x̂-tal. Az x̂ csak exogén változók kombinációja, ezért exogén.
+
+```latex
+y = \beta_0 + \beta_1 \hat{x} + \dots + \varepsilon
+```
+
+Ha a két lépést kézzel futtatjuk, a második lépés standard hibái rosszak, ezért a GRETL TSLS-rutinját használjuk.
+
+| A TSLS tulajdonságai |  |
+| --- | --- |
+| Konzisztencia | exogenitásnál és endogenitásnál is konzisztens |
+| Pontosság | nagyobb standard hibák, mint az OLS-nél (exogenitásnál az OLS a hatásosabb) |
+| Mintaméret | nagymintás: kis mintán az eloszlása ismeretlen, torzított lehet |
+| R² | az 1 − SSR/SST nem használható (negatív is lehet); a GRETL a corr(y, ŷ)²-et közli; az R²-re épülő F-teszt sem használható |
+| Túl sok instrumentum | a TSLS az OLS-hez közelít, endogenitásnál torzított lesz |
+
+**Döntés:** exogén regresszorok → OLS; endogenitás (nagy mintán) → TSLS.
+
+**A TSLS-output (Acemoglu-replikáció):**
+
+```
+Model 2: TSLS, using observations 4-209 (n = 81)
+Dependent variable: ln_GDPpc2019
+Instrumented: RL_96
+Instruments: const ln_Mortalitas ln_Nepsuruseg1500
+
+             coefficient   std. error   t-ratio   p-value
+  const      9,35937       0,110079     85,02     1,95e-079  ***
+  RL_96      1,36312       0,168688      8,081    6,07e-012  ***
+
+R-squared    0,550598
+```
+
+| Sor | Mit olvasol ki |
+| --- | --- |
+| Instrumented | az endogénnek kezelt regresszor (RL\_96) → Hausman DF = 1 |
+| Instruments | l = 3 (a konstans is!); regresszorok: const, RL\_96 → k = 2 → Sargan DF = 1 |
+| R-squared | corr(y, ŷ)², nem a szokásos R² |
+
+=== P0: Panel: pooled OLS, FE, RE – elmélet
+**A modell:** van egy időben állandó, nem megfigyelt egyedi hatás (ci, pl. egy ország kultúrája).
+
+```latex
+y_{it} = \beta_0 + \beta_1 x_{it} + \dots + c_i + \varepsilon_{it}
+```
+
+| Ha a ci… | akkor a pooled OLS… | megoldás |
+| --- | --- | --- |
+| korrelál az x-ekkel | torzított, inkonzisztens (kihagyott változó → endogenitás) | **FE** |
+| nem korrelál | torzítatlan, konzisztens, de nem hatásos (a hibatag autokorrelált) | **RE** |
+
+**FE (fix hatású):** a csoportátlagtól tisztít (a csoportátlagok 100%-át vonja ki), így a ci kiesik.
+
+```latex
+y_{it} - \bar{y}_i = \beta_1 (x_{it} - \bar{x}_i) + \dots + (\varepsilon_{it} - \bar{\varepsilon}_i)
+```
+
+- Az időben állandó, megfigyelt változók is kiesnek → hatásuk nem becsülhető.
+- Csak a csoporton belüli szóródást használja.
+- N egyedi konstanst becsül (az outputban a konstans technikai jellegű) → DF = n − (N + k).
+
+**RE (véletlen hatású):** a ci a hibatagban marad, ezért a hibatag (ci + εit) autokorrelált. Specifikus GLS: a **kvázi-csoportátlagtól** tisztít.
+
+```latex
+y_{it} - \theta\,\bar{y}_i = \beta_0(1-\theta) + \beta_1 (x_{it} - \theta\,\bar{x}_i) + \dots \qquad \theta = 0 \Rightarrow \text{pooled OLS}, \quad \theta = 1 \Rightarrow \text{FE}
+```
+
+- Nagymintás: N > 100 kell (a keresztmetszeti dimenzió!).
+- A CEL-panelen mean theta = 0,208 → az RE közelebb van az OLS-hez.
+
+**Adatszerkezet:** halmozott idősorok = az egységek idősorai egymás után; halmozott keresztmetszetek = az évek keresztmetszetei egymás után.
+
+**Döntési fa:**
+
+| Lépés | Kérdés | Teszt | Elfogadás → | Elvetés → |
+| --- | --- | --- | --- | --- |
+| 1. | Van-e fix hatás? | F-teszt (FE) vagy Breusch–Pagan (RE) | pooled OLS | 2. lépés |
+| 2. | Korrelál-e a fix hatás az x-szel? | Hausman | RE | FE |
+
+A CEL-panel eredménye (n = 479, N = 97, k = 3): BP p = 0,062 (5%-on nincs, 10%-on van fix hatás); az FE F-tesztje p ≈ 0 (van fix hatás); Hausman p ≈ 0 → **FE**.
+
+=== L9: Logit és probit – elmélet
+**Mikor?** Ha az y bináris (0/1, dummy), pl. csőd = 1, működik = 0. A modell az esemény valószínűségét adja.
+
+**Két szakasz:**
+
+| Szakasz | Mi történik |
+| --- | --- |
+| 1. ökonometriai | a valószínűség becslése (logit/probit) |
+| 2. döntéselméleti | besorolás a vágópont (C) alapján: ha P > C, az eseményt prediktáljuk; a vágópontot a veszteségfüggvény alapján választjuk (a legkisebb veszteség; a helyes besorolás vesztesége 0) |
+
+**Klasszifikációs mátrix:** sorok = megfigyelt (Actual), oszlopok = prediktált; a főátlóban a helyes besorolások.
+
+**Az indexfüggvény (y\*):** az esemény hajlama, nem megfigyelt (látens), bármilyen szám lehet, nem valószínűség, ezért OLS-sel nem becsülhető. A logit logisztikus, a probit standard normális eloszlást feltételez rá.
+
+```latex
+y^* = \beta_0 + \beta_1 x_1 + \dots + \beta_k x_k \qquad \text{logit: } P = \frac{e^{y^*}}{1+e^{y^*}}
+```
+
+**Becslés: maximum likelihood (ML)**, nem OLS (független, véletlen mintavétel mellett). A likelihood maximalizálása egyenértékű a −2lnL minimalizálásával.
+
+```latex
+L = \prod_{y_i=1} P_i \cdot \prod_{y_i=0} Q_i
+```
+
+| Modell | Likelihood | −2lnL |
+| --- | --- | --- |
+| szaturált | 1 | 0 |
+| tárgyi | köztes | köztes |
+| üres | a legkisebb | a legnagyobb |
+
+**Értelmezés:** a koefficiensnek csak az **előjele** értelmezhető (pozitív → nő az y = 1 valószínűsége). A marginális hatás β·P·Q, pontfüggő. A logit és probit koefficiensei közvetlenül nem hasonlíthatók össze.
+
+**Tesztek:**
+
+| Teszt | Mire | Eloszlás |
+| --- | --- | --- |
+| z-teszt | egy változó relevanciája (H0: β = 0) | N(0,1) |
+| LR-teszt | szűkebb vs. bővebb modell | Chi²(q) |
+| függetlenségvizsgálat | LR az üres modellel szemben | Chi²(k) |
+| McFadden R² | elmozdulás az üres modelltől a szaturált felé | – |
+
+**Probit vs. logit:** a probit feltétele a normalitás. Ha a probit reziduumának normalitási tesztje elveti a H0-t, a **logit** a preferált. A probit P-je kézzel nem számolható.

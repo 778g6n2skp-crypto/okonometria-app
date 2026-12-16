@@ -1,3 +1,4 @@
+import { guideForItem, guideDetails } from './guides.js';
 // Feladatnézet: normál FV, komplex FV, számolás, szöveges. Gyakorló módban azonnali visszajelzés,
 // próba-ZH-ban a beadáskor értékel (ugyanaz az osztály, előre beállított válaszokkal).
 import { T, fmt, fmtFixed, check, parseNum } from './calc.js';
@@ -148,7 +149,6 @@ export class ItemView {
       const score = Math.round(it.pts * frac * 10) / 10;
       const ok = good === n ? true : good + near === n ? 'near' : false;
       fb.append(verdict(ok === true, null, ok === 'near'), h('div', { class: 'sol', html: '<b>Megoldás:</b> ' + refify(it.sol) }));
-      if (it.guide) fb.append(h('details', { class: 'guide' }, h('summary', {}, 'Részletes levezetés: mit miért csinálunk (Mesterkulcs)'), h('div', { class: 'guide-b', html: it.guide })));
       res = { score, max: it.pts, ok, errs };
     } else if (it.type === 'text') {
       const box = h('div', { class: 'model' }, h('p', { class: 'model-h' }, 'Mintaválasz'), h('p', { html: refify(it.model) }));
@@ -165,6 +165,8 @@ export class ItemView {
       fb.append(box, cl);
       res = { score: this._textScore, max: it.pts, ok: null, errs: [], text: true };
     }
+    // Részletes magyarázat minden feladattípus alatt (Mesterkulcs-kártyák; ugyanaz, mint a doksiban)
+    fb.append(guideDetails(h, it.guide || guideForItem(it), it.type === 'calc' ? 'Részletes levezetés: mit miért csinálunk (Mesterkulcs)' : 'Részletes magyarázat: mit miért (Mesterkulcs)'));
     if (this.btn) this.btn.remove();
     this.result = res;
     this.o.onCheck && this.o.onCheck(res);

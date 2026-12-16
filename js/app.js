@@ -11,6 +11,7 @@ const ALLD = { ...DRILLS, ...EXAM_CALC };
 import { store, save, lessonState, recordItem, recordDrill, hypState, rateHyp, hypQuizResult, isDue, resetAll, exportData, importData, storageOk } from './store.js';
 import { h, ItemView, resolveItem, refify, CX_OPTS, cxIndex } from './ui.js';
 import { STATEMENTS } from './data/statements.js';
+import { guideIdsFor, cardsHtml, guideDetails, HYP_GUIDE } from './guides.js';
 import { shuffle, pick, fmt } from './calc.js';
 
 const $main = document.getElementById('main');
@@ -202,7 +203,8 @@ function hypCard(x, open) {
   const f = (l, v) => h('div', { class: 'hf' }, h('span', { class: 'hf-l' }, l), h('span', { class: 'hf-v' }, v));
   const back = h('div', { class: 'hyp-back', hidden: !open },
     f('H0', x.h0), f('H1', x.h1), f('Eloszlás, DF', x.df), x.stat !== '–' ? f('Statisztika', x.stat) : null,
-    f('H0 elfogadása →', x.acc), f('H0 elvetése →', x.rej));
+    f('H0 elfogadása →', x.acc), f('H0 elvetése →', x.rej),
+    HYP_GUIDE[x.id] ? guideDetails(h, cardsHtml(HYP_GUIDE[x.id])) : null);
   return { el: h('div', { class: 'hyp' }, h('p', { class: 'hyp-m' }, x.model + ' · ' + LNAME[x.lesson]), h('h2', {}, x.name), h('p', { class: 'hyp-w' }, 'Mit tesztel: ' + x.what), back), back };
 }
 route(/^\/hip\/ismetles$/, () => {
@@ -428,6 +430,7 @@ route(/^\/allitas\/ih\/(\w+)$/, (l) => {
       (u ? bT : bF).classList.add(ok ? 'is-key' : 'is-wrong'); if (!ok) (x.v ? bT : bF).classList.add('is-key');
       host.append(h('p', { class: 'verdict ' + (ok ? 'v-ok' : 'v-no') }, (ok ? 'Helyes. ' : 'Nem jó. ') + 'Az állítás ' + stTF(x.v) + '.'),
         h('p', { class: 'why', style: 'font-size:.95rem;color:var(--ink)', html: refify(x.e + ' [' + x.r + ']') }),
+        guideDetails(h, cardsHtml(guideIdsFor({ lesson: x.l, text: x.s + ' ' + x.e }))),
         h('button', { class: 'btn primary wide', onclick: () => { show(); window.scrollTo(0, 0); } }, 'Következő'));
     };
     const bT = h('button', { class: 'opt', onclick: () => answer(true) }, h('span', { class: 'opt-t' }, 'Igaz'));
@@ -484,6 +487,7 @@ route(/^\/allitas\/fv\/(nw|nr|cx)\/(\w+)$/, (type, l) => {
       host.append(h('p', { class: 'verdict ' + (ok ? 'v-ok' : 'v-no') }, ok ? 'Helyes.' : 'Nem jó. A jó válasz: ' + opts[keyIdx].slice(0, 2)),
         h('p', { class: 'hint' }, 'Mind a(z) ' + q.xs.length + ' állítás, magyarázattal:'),
         ...q.xs.map(x => stExplain(x, x === q.key ? 'is-key' : '')),
+        guideDetails(h, cardsHtml(guideIdsFor({ lesson: q.ll, text: q.xs.map(x => x.s + ' ' + x.e).join(' ') }))),
         h('button', { class: 'btn primary wide', onclick: () => { next(); window.scrollTo(0, 0); } }, 'Következő kérdés'));
     } }, h('span', { class: 'opt-t' }, o)));
     btns.forEach(b => host.append(b));

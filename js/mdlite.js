@@ -1,6 +1,6 @@
 // Egyszerű markdown → HTML a mesterkulcs-szövegekhez (ugyanaz a forrás, mint a doksi „Mesterkulcs” lapján).
 const escH = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const inline = s => escH(s).replace(/\\\*/g, '&#42;').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+const inline = s => escH(s).replace(/\\\*/g, '&#42;').replace(/\\_/g, '_').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 export function md(src) {
   const L = src.trim().split('\n'); const out = []; let i = 0;
   while (i < L.length) {
