@@ -64,7 +64,7 @@ const R = [
 ['C2', 'L2', 't-h0', 1, 'A t-teszt nullhipotézise szerint az adott regresszor koefficiense zéró.', 'H0: βj = 0 (xj irreleváns); H1: βj ≠ 0.', 'Lin. 18'],
 ['C3', 'L2', 't-eloszl', 1, 'A t-teszt statisztikája a H0 helyessége esetén t-eloszlást követ, n − p szabadsági fokkal.', 'p = k + 1.', 'Lin. 18'],
 ['C4', 'L2', 't-csop', 0, 'A t-teszt alkalmas több regresszor csoportos elhagyásának tesztelésére.', 'A t-teszt egy változóról dönt; csoportos elhagyáshoz F-teszt kell.', 'Lin. 21'],
-['C5', 'L2', 'vegso', 1, 'Ha a modellben van olyan változó, amelynek p-értéke 10% feletti, a modell nem lehet a végső modell.', 'A végső modellben nem maradhat egyetlen standard szinten sem releváns változó.', 'Lin. 19'],
+['C5', 'L2', 'vegso', 1, 'Ha a modellben van olyan változó, amelynek p-értéke 10% feletti, a modell nem lehet a végső modell.', 'A végső modellben nem maradhat olyan változó, amely egyik standard szinten sem releváns.', 'Lin. 19'],
 ['C6', 'L2', 'ci', 1, 'A koefficiens 95%-os konfidencia-intervalluma: β̂ ± c·se(β̂), ahol nagy szabadsági foknál c ≈ 1,96.', 'c = a t-eloszlás 97,5%-os percentilise.', 'Lin. 20'],
 ['C7', 'L2', 'ci-ert', 1, 'A 95%-os konfidencia-intervallum szerint a valódi (sokasági) koefficiens 95%-os bizonyossággal az intervallumba esik.', 'Marginális hatásként: ha x 1 egységgel nő, c.p., a várható y 95%-os bizonyossággal legalább βL, legfeljebb βU egységgel változik.', 'Lin. 20'],
 ['C8', 'L2', 'ci-ert', 0, 'A 95%-os konfidencia-intervallum szerint ha x 1 egységgel nő, ceteris paribus, az y biztosan az intervallum határai között változik.', 'Nem biztosan, hanem 95%-os bizonyossággal.', 'Lin. 20'],
@@ -90,10 +90,10 @@ const R = [
 
 // ================= 3. FELTÉTELEK ÉS DIAGNOSZTIKA =================
 ['D1', 'L3', 'blue', 1, 'Ha az OLS 7 alkalmazási feltétele együttesen teljesül, az OLS a leghatásosabb torzítatlan becslés.', 'A kurzus többi témája arról szól, mi történik, ha valamelyik feltétel sérül.', 'Lin. 28'],
-['D2', 'L3', 'lin-sert', 1, 'A paraméterekben vett linearitás sérülése esetén az OLS-koefficiensek torzítottak és inkonzisztensek.', 'A) szint: maguk a koefficiensek rosszak.', 'Lin. 28'],
+['D2', 'L3', 'lin-sert', 1, 'A paraméterekben vett linearitás sérülése esetén az OLS-koefficiensek torzítottak és inkonzisztensek.', 'A szint: maguk a koefficiensek rosszak.', 'Lin. 28'],
 ['D3', 'L3', 'kollin', 1, 'Egzakt kollinearitás esetén az OLS-becslés nem hajtható végre.', 'Az egyik regresszor a többi lineáris kombinációja; a GRETL kihagy egy változót.', 'Lin. 28'],
 ['D4', 'L3', 'kollin', 0, 'Egzakt kollinearitás esetén az OLS-koefficiensek torzítottak, de becsülhetők.', 'Egzakt kollinearitásnál a becslés egyáltalán nem hajtható végre.', 'Lin. 28'],
-['D5', 'L3', 'hetero-koef', 1, 'Heteroszkedaszticitás esetén az OLS-koefficiensek torzítatlanok és konzisztensek maradnak.', 'B) szint: a koefficiensek jók, csak a pontosság és a standard hibák romlanak.', 'Lin. 34'],
+['D5', 'L3', 'hetero-koef', 1, 'Heteroszkedaszticitás esetén az OLS-koefficiensek torzítatlanok és konzisztensek maradnak.', 'B szint: a koefficiensek jók, csak a pontosság és a standard hibák romlanak.', 'Lin. 34'],
 ['D6', 'L3', 'hetero-koef', 0, 'Heteroszkedaszticitás esetén az OLS-koefficiensek torzítottak.', 'A koefficiensek torzítatlanok maradnak; a STANDARD HIBÁK torzítottak.', 'Lin. 34'],
 ['D7', 'L3', 'hetero-hat', 1, 'Heteroszkedaszticitás esetén az OLS-becslés nem hatásos.', 'A GLS hatásosabb nála.', 'Lin. 28, 34'],
 ['D8', 'L3', 'hetero-se', 1, 'Heteroszkedaszticitás esetén a koefficiensek standard hibái torzítottak és inkonzisztensek, így a t- és F-tesztek nem megbízhatók.', 'A sima SE-képlet állandó szóródást feltételez.', 'Lin. 34'],
