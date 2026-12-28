@@ -7,7 +7,7 @@ const DEF = () => ({
   errors: [],         // {ts, src, id, lesson, label, user, correct, note}
   mocks: [],          // {id, ts, score, total, dur}
   active: null,       // folyamatban lévő próba-ZH
-  examDate: '2026-12-16',
+  examDate: '',       // a felhasználó állítja be (Beállítások)
   drills: {},         // kulcs: {tries, right}
   st: {},             // állítás-pörgető: id: {box, due, right, wrong, seen}
 });

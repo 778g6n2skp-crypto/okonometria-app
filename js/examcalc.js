@@ -189,16 +189,22 @@ export const EXAM_CALC = {
       sol: `Ez az ANOVA-teszt (H0: minden meredekségi koefficiens 0, q = k = ${o.k}). F = (R²/k) / ((1 − R²)/(n − p)) = (${f3(R)}/${o.k}) / ((1 − ${f3(R)})/${o.df}) = <b>${fmt(v)}</b>.${altNote(v, va)} A szabadsági fokpár a sor nevében van: F(${o.k}, ${o.df}), ahol ${o.df} = ${o.n} − ${o.p}.` };
   } },
   vpred: { title: 'OLS: predikció egy megfigyelésre', lesson: 'L1', gen() {
-    const key = pick(['lakas', 'ceg']), o = genOLS(key), sc = o.sc; const html = olsOut(o);
-    const x = key === 'lakas' ? [rnd(30, 120), rnd(1, 4), rnd(0, 2)] : sc.xvals.map(([a, b]) => rnd(a, b));
-    const bt = o.rows.map(r => tr(r.b)), bf = o.rows.map(r => r.b);
-    const v = bt[0] + x.reduce((s, xi, i) => s + bt[i + 1] * xi, 0), va = bf[0] + x.reduce((s, xi, i) => s + bf[i + 1] * xi, 0);
+    // csak életszerű (pozitív) predikció: ha nem az, új outputot és új jellemzőket sorsolunk
+    let key, o, sc, x, bt, bf, v, va;
+    for (let tries = 0; tries < 200; tries++) {
+      key = pick(['lakas', 'ceg']); o = genOLS(key); sc = o.sc;
+      x = key === 'lakas' ? [rnd(30, 120), rnd(1, 4), rnd(0, 2)] : sc.xvals.map(([a, b]) => rnd(a, b));
+      bt = o.rows.map(r => tr(r.b)); bf = o.rows.map(r => r.b);
+      v = bt[0] + x.reduce((s, xi, i) => s + bt[i + 1] * xi, 0); va = bf[0] + x.reduce((s, xi, i) => s + bf[i + 1] * xi, 0);
+      if (v > (key === 'lakas' ? 8 : 1.5) && va > 0) break;
+    }
+    const html = olsOut(o);
     const names = o.rows.slice(1).map(r => r.name);
     const desc = names.map((nm, i) => `${key === 'lakas' ? sc.vars[i + 1].xl : nm} = ${x[i]}`).join(', ');
     const units = ['millió Ft', 'mrd Ft', 'ezer Ft', 'Ft'];
     const base = `ŷ = ${f3(bt[0])} ${names.map((nm, i) => `${bt[i + 1] < 0 ? '−' : '+'} ${f3(Math.abs(bt[i + 1]))}·${x[i]}`).join(' ')} = <b>${fmt(v)} ${sc.unit}</b>.${altNote(v, va)} A megoldókulcs a koefficienseket 3 tizedesre levágva helyettesíti be.`;
     if (Math.random() < 0.5) {
-      let y = T(v + rnd(-6, 6, 1) * (key === 'lakas' ? 1 : 0.6), 1); if (Math.abs(y - v) < 0.05) y = T(v + 1.7, 1); const e = y - v, ea = y - va;
+      let y = T(v + rnd(-6, 6, 1) * (key === 'lakas' ? 1 : 0.6), 1); if (Math.abs(y - v) < 0.05 || y < 0.5) y = T(v + 1.7, 1); const e = y - v, ea = y - va;
       return { stem: html + q(`Egy ${sc.obj.replace(/ra$/, '')} jellemzői: ${desc}; a tényleges ${key === 'lakas' ? 'kínálati ára' : 'nettó árbevétele'} ${fmt(y, 1)} ${sc.unit}. Számolja ki a Modell 1 alapján a predikciót és a reziduumot! Alul- vagy felülbecsüli a modell a tényleges értéket?`),
         parts: [{ l: `Predikció (${sc.unit})`, f: () => v, alts: [() => va] }, { l: 'Reziduum (e = y − ŷ)', f: () => e, alts: [() => ea] }, { l: 'A modell…', choice: ['alulbecsül', 'felülbecsül'], f: () => (e > 0 ? 0 : 1) }],
         sol: `${base} e = y − ŷ = ${fmt(y, 1)} − ${fmt(v)} = <b>${fmt(e)}</b> → ${e > 0 ? 'e &gt; 0: a tényleges érték nagyobb, a modell kevesebbet mondott → <b>alulbecsül</b>' : 'e &lt; 0: a tényleges érték kisebb, a modell többet mondott → <b>felülbecsül</b>'}.` };
@@ -249,9 +255,12 @@ export const EXAM_CALC = {
     const ses = g.b.map(b => r6(Math.abs(b) * rnd(0.15, 0.6, 3) + 0.05)); const n = rnd(400, 1200);
     const rows = g.b.map((b, i) => { const z = b / ses[i]; return { name: ['const', ...nm][i], b, se: ses[i], t: z, p: pZ(z) }; });
     const me = g.b[j + 1] * g.P * (1 - g.P), meA = tr(g.b[j + 1]) * tr(g.P) * tr(1 - g.P);
+    // a vizsga szerinti út: minden lépés 3 tizedesre levágva (y* → e^y* → P → Q → ME)
+    const yT = tr(tr(g.b[0]) + [0, 1, 2].reduce((s, i) => s + tr(tr(g.b[i + 1]) * g.x[i]), 0)), eT = tr(Math.exp(yT)), PT = tr(eT / tr(1 + eT));
+    const meT = tr(tr(tr(g.b[j + 1]) * PT) * tr(1 - PT));
     return { stem: `<p>Vállalatok csődjét (CSOD = 1: csődbe ment) modellezzük logit modellel a befektetett eszközök arányával (BESZK), a forgóeszközök arányával (FESZK) és a saját tőke arányával (SAJTOKE); mindhárom arányszám (0–1).</p><pre class="gretl">Model 1: Logit, using observations 1-${n}\nDependent variable: CSOD\n\n${coefTable(rows, 'z')}</pre>` +
       q(`Adja meg a(z) ${nm[j]} marginális hatását a csődvalószínűségre egy olyan vállalatnál, amely a következő jellemzőkkel bír: BESZK = ${cm(String(g.x[0]))}, FESZK = ${cm(String(g.x[1]))}, SAJTOKE = ${cm(String(g.x[2]))}. (Jelölje a számítás menetét!)`),
-      parts: [{ l: 'y*', f: () => g.ys, alts: [() => tr(g.b[0]) + tr(g.b[1]) * g.x[0] + tr(g.b[2]) * g.x[1] + tr(g.b[3]) * g.x[2]] }, { l: 'P (csőd)', f: () => g.P }, { l: `ME (${nm[j]})`, f: () => me, alts: [() => meA] }],
+      parts: [{ l: 'y*', f: () => g.ys, alts: [() => tr(g.b[0]) + tr(g.b[1]) * g.x[0] + tr(g.b[2]) * g.x[1] + tr(g.b[3]) * g.x[2]] }, { l: 'P (csőd)', f: () => g.P, alts: [() => PT] }, { l: `ME (${nm[j]})`, f: () => me, alts: [() => meA, () => meT] }],
       sol: `1. lépés – index: y* = ${s6(g.b[0])} ${[1, 2, 3].map(i => `${g.b[i] < 0 ? '−' : '+'} ${s6(Math.abs(g.b[i]))}·${cm(String(g.x[i - 1]))}`).join(' ')} = <b>${fmt(g.ys)}</b>. 2. lépés – P = e^y*/(1 + e^y*) = ${fmt(Math.exp(g.ys), 4)}/(1 + ${fmt(Math.exp(g.ys), 4)}) = <b>${fmt(g.P)}</b>; Q = 1 − P = ${fmt(1 - g.P)}. 3. lépés – ME = β·P·Q = ${s6(g.b[j + 1])}·${fmt(g.P)}·${fmt(1 - g.P)} = <b>${fmt(me)}</b>: ha a(z) ${nm[j]} 1 egységgel nő, c.p., a csődvalószínűség ebben a pontban kb. ${fmt(Math.abs(me) * 100, 1)}%-kal (pontosabban százalékponttal) ${me > 0 ? 'nő' : 'csökken'}. A hatás pontfüggő: más P-nél más.` };
   } },
   vlogLR: { title: 'Logit: −2lnL, McFadden R², LR (kitakarva)', lesson: 'L7', gen() {

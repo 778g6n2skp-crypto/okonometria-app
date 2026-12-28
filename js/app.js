@@ -39,7 +39,7 @@ function mastery(L) {
   return parts.reduce((a, [v, ww]) => a + v * ww, 0) / w;
 }
 const stars = m => (m >= 0.85 ? '***' : m >= 0.7 ? '**' : m >= 0.5 ? '*' : '');
-function daysLeft() { const d = new Date(store.examDate + 'T08:00:00'); return Math.ceil((d - new Date()) / 864e5); }
+function daysLeft() { if (!store.examDate) return null; const d = new Date(store.examDate + 'T08:00:00'); return Math.ceil((d - new Date()) / 864e5); }
 
 // ---------------- router ----------------
 const routes = [];
@@ -67,7 +67,7 @@ route(/^\/$/, () => {
   const pad = (s, n) => (s + ' '.repeat(n)).slice(0, n);
   const lines = [
     'Model 1: Felkészülés, using days 1-7',
-    'Dependent variable: vizsgajegy (' + store.examDate.replaceAll('-', '. ') + '.)',
+    'Dependent variable: vizsgajegy' + (store.examDate ? ' (' + store.examDate.replaceAll('-', '. ') + '.)' : ''),
     '',
     '                   haladás',
   ];
@@ -79,8 +79,8 @@ route(/^\/$/, () => {
   });
   const due = HYP.filter(x => isDue(x.id)).length;
   const errs = store.errors.length;
-  pre.append('\n' + 'Hipotéziskártya esedékes  ' + due + '\nHibanapló bejegyzések     ' + errs + '\n' + (d >= 0 ? 'Hátralévő napok           ' + d : 'A vizsga dátuma elmúlt') + '\n');
-  $main.append(h('section', { class: 'hero' }, pre, h('p', { class: 'hero-note' }, 'Csillagok, mint a p-értékeknél: *** 85% felett, ** 70% felett, * 50% felett. A haladás a leckékből, a feladatokból és a hipotéziskártyákból áll össze.')));
+  pre.append('\n' + 'Hipotéziskártya esedékes  ' + due + '\nHibanapló bejegyzések     ' + errs + '\n' + (d === null ? 'Vizsga napja              NA' : d >= 0 ? 'Hátralévő napok           ' + d : 'Vizsga napja              elmúlt') + '\n');
+  $main.append(h('section', { class: 'hero' }, pre, h('p', { class: 'hero-note' }, 'Csillagok, mint a p-értékeknél: *** 85% felett, ** 70% felett, * 50% felett. A haladás a leckékből, a feladatokból és a hipotéziskártyákból áll össze.' + (d === null || d < 0 ? ' A vizsga napját lent, a Beállítások és adatok alatt adhatod meg.' : ''))));
 
   const next = nextLesson();
   const todo = h('section', { class: 'todo' }, h('h2', {}, 'Mai sorrend'),
